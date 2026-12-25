@@ -4,7 +4,7 @@ import { fail } from '../lib/errors.js';
 import { runCommand } from '../sessions/command.js';
 
 export const POKER_ACTIONS = ['FOLD', 'CHECK', 'CALL', 'BET', 'RAISE', 'ALL_IN'];
-export const BJ_ACTIONS = ['HIT', 'STAND', 'DOUBLE', 'SPLIT', 'SURRENDER', 'INSURANCE', 'NO_INSURANCE'];
+export const BJ_ACTIONS = ['DOUBLE', 'SPLIT', 'SURRENDER', 'INSURANCE', 'NO_INSURANCE'];
 export const TX_TYPES = [
   'CREDIT',
   'DEBIT',

@@ -1,5 +1,6 @@
 // Motore del blackjack — funzioni pure: ricevono lo stato della mano e ne restituiscono uno nuovo.
-// Le carte restano al tavolo: qui si gestiscono solo puntate, scelte dei giocatori, esiti e pagamenti.
+// Le carte restano al tavolo: «carta» e «stai» si dicono a voce. Qui si registra solo ciò che muove fiches:
+// puntate, assicurazioni, raddoppi, split, rese, esiti e pagamenti.
 // Gli effetti (fiches da bloccare o restituire) vengono registrati dal servizio.
 //
 // Fasi della mano:
@@ -7,8 +8,8 @@
 //   INSURANCE_ASK  il dealer risponde a «Offri assicurazione?»          (solo se prevista dalle regole)
 //   INSURANCE      i giocatori scelgono se assicurarsi
 //   DEALER_CHECK   il dealer dichiara se il banco ha Blackjack
-//   PLAYING        i giocatori scelgono dal telefono, senza ordine di turno
-//   SETTLEMENT     scelte chiuse: il dealer incassa, pareggia o paga
+//   PLAYING        chi vuole raddoppia, divide o si arrende dal telefono, senza ordine di turno
+//   SETTLEMENT     scelte chiuse dal dealer: il dealer incassa, pareggia o paga
 //   COMPLETE       mano pagata
 
 import { AppError, fail } from '../lib/errors.js';
@@ -63,7 +64,6 @@ export function placeBet(prev, player, amount, available) {
     baseBet: amount,
     insurance: 0,
     insuranceDecided: false,
-    hasHit: false, // dopo aver chiesto carta non si raddoppia, divide o arrende più
     doubled: false,
     fromSplit: false,
     originId: id, // le mani nate da uno split ricordano quella di partenza
@@ -100,6 +100,7 @@ export function closeBetting(prev) {
   if (r.hands.length === 0) throw fail.state('Nessuna puntata: attendi almeno un giocatore');
   r.phase = r.config.insurance ? 'INSURANCE_ASK' : 'PLAYING';
   r.lastAction = 'chiusura delle puntate';
+  advance(r);
   return r;
 }
 
@@ -115,6 +116,7 @@ export function offerInsurance(prev, offer, availableOf) {
   r.lastAction = offer ? 'assicurazione offerta' : 'assicurazione non offerta';
   if (!offer) {
     r.phase = 'PLAYING';
+    advance(r);
     return r;
   }
   r.phase = 'INSURANCE';
@@ -161,8 +163,12 @@ const lockChoices = (r) => {
   for (const h of r.hands) if (h.status === 'ACTIVE') h.status = 'STOOD';
 };
 
-/** Passa alla fase successiva quando tutti hanno finito quella in corso. */
+/** Con queste regole il giocatore può ancora impegnare o ritirare fiches dopo la puntata? */
+const hasChoices = (c) => c.doubleRule !== 'NONE' || c.splitAllowed || c.surrender !== 'NONE';
+
+/** Passa alla fase successiva quando non resta più niente da scegliere in quella in corso. */
 function advance(r) {
+  if (r.phase === 'PLAYING' && !hasChoices(r.config)) lockChoices(r);
   const open = r.hands.filter(undecided);
   if (r.phase === 'INSURANCE' && open.every((h) => h.insuranceDecided))
     r.phase = r.config.holeCard === 'PEEK' ? 'DEALER_CHECK' : 'PLAYING';
@@ -185,8 +191,6 @@ export function allowedActions(r, h, available) {
     if (c.surrender === 'EARLY') actions.push('SURRENDER');
   }
   if (r.phase === 'PLAYING') {
-    actions.push('HIT', 'STAND');
-    if (h.hasHit) return actions;
     const canPay = available >= h.bet;
     const handsOfSpot = r.hands.filter((x) => x.originId === h.originId).length;
     if (c.doubleRule !== 'NONE' && canPay && (!h.fromSplit || c.doubleAfterSplit)) actions.push('DOUBLE');
@@ -200,8 +204,6 @@ export function allowedActions(r, h, available) {
 const ACTION_TEXT = {
   INSURANCE: 'si assicura',
   NO_INSURANCE: 'non si assicura',
-  HIT: 'chiede carta',
-  STAND: 'sta',
   DOUBLE: 'raddoppia',
   SPLIT: 'divide',
   SURRENDER: 'si arrende',
@@ -237,12 +239,6 @@ export function act(prev, handId, type, available, insuranceAmount) {
     case 'NO_INSURANCE':
       h.insuranceDecided = true;
       break;
-    case 'HIT':
-      h.hasHit = true;
-      break;
-    case 'STAND':
-      h.status = 'STOOD';
-      break;
     case 'DOUBLE':
       lock(h.bet, 'Raddoppio');
       h.bet *= 2;
@@ -268,7 +264,7 @@ export function act(prev, handId, type, available, insuranceAmount) {
   return { round: r, effects };
 }
 
-/** «Tocca al banco»: chi non ha finito resta con quello che ha, e nessuno può più raddoppiare o dividere. */
+/** «Tocca al banco»: da qui nessuno può più raddoppiare, dividere o arrendersi. */
 export function closePlaying(prev) {
   const r = clone(prev);
   if (r.phase !== 'PLAYING') throw fail.state('Le scelte dei giocatori non sono aperte');
@@ -297,7 +293,7 @@ export function allowedOutcomes(r, h) {
   if (r.phase !== 'PLAYING' && r.phase !== 'SETTLEMENT') return [];
   if (h.status === 'SURRENDERED') return ['LOSS', 'SURRENDER'];
   if (r.dealer.blackjack === true) return ['LOSS', 'PUSH'];
-  const natural = !h.fromSplit && !h.doubled && !h.hasHit;
+  const natural = !h.fromSplit && !h.doubled;
   return ['LOSS', 'PUSH', 'WIN', ...(natural ? ['BLACKJACK'] : [])];
 }
 
@@ -310,7 +306,7 @@ export function setOutcome(prev, handId, outcome) {
   if (outcome === null ? h.status === 'SURRENDERED' : !allowed.includes(outcome)) {
     if (r.dealer.blackjack === true) throw fail.illegal('Il banco ha Blackjack: solo incassa o push');
     if (outcome === 'BLACKJACK')
-      throw fail.illegal('È Blackjack solo con le prime due carte: mano non divisa, raddoppiata o con carte chieste');
+      throw fail.illegal('È Blackjack solo con le prime due carte: mano non divisa né raddoppiata');
     throw fail.illegal('Esito non valido per questa mano');
   }
   h.outcome = outcome;
@@ -322,7 +318,7 @@ export function setOutcome(prev, handId, outcome) {
 /** «Paga tutti» e «Incassa tutti»: valgono solo per le mani che non hanno ancora un esito. */
 export function setAllOutcomes(prev, outcome) {
   const r = clone(prev);
-  if (r.phase !== 'SETTLEMENT') throw fail.state('Chiudi prima le scelte dei giocatori');
+  if (r.phase !== 'SETTLEMENT') throw fail.state('Premi prima «Tocca al banco»');
   const open = r.hands.filter((h) => !h.outcome);
   if (!open.length) throw fail.state('Tutte le mani hanno già un esito');
   if (outcome === 'WIN' && r.dealer.blackjack === true)

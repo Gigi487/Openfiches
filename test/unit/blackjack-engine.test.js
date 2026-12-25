@@ -114,7 +114,7 @@ describe('Blackjack — assicurazione', () => {
     let r = play(offerInsurance(setup([100], { insurance: true }), true, rich), 'h1', 'INSURANCE');
     r = declareDealer(r, false);
     expect(r.phase).toBe('PLAYING');
-    r = setOutcome(play(r, 'h1', 'STAND'), 'h1', 'WIN');
+    r = setOutcome(r, 'h1', 'WIN');
     expect(payout(r, 'h1')).toEqual({ staked: 100, returned: 200, insuranceReturned: 0 });
   });
 
@@ -122,18 +122,18 @@ describe('Blackjack — assicurazione', () => {
     const cfg = { insurance: true, holeCard: 'NO_HOLE_CARD' };
     let r = play(offerInsurance(setup([100], cfg), true, rich), 'h1', 'INSURANCE');
     expect(r.phase).toBe('PLAYING');
-    r = play(r, 'h1', 'STAND');
+    r = closePlaying(r);
     expect(r.phase).toBe('DEALER_CHECK');
     expect(declareDealer(r, false).phase).toBe('SETTLEMENT');
     const nobody = play(offerInsurance(setup([100], cfg), true, rich), 'h1', 'NO_INSURANCE');
-    expect(play(nobody, 'h1', 'STAND').phase).toBe('SETTLEMENT');
+    expect(closePlaying(nobody).phase).toBe('SETTLEMENT');
   });
 
   it('il Blackjack del banco scoperto alla fine annulla le vincite già segnate', () => {
     let r = offerInsurance(setup([100, 100], { insurance: true, holeCard: 'NO_HOLE_CARD' }), true, rich);
     r = play(play(r, 'h1', 'NO_INSURANCE'), 'h2', 'INSURANCE');
     r = setOutcome(r, 'h1', 'BLACKJACK');
-    r = declareDealer(play(r, 'h2', 'STAND'), true);
+    r = declareDealer(closePlaying(r), true);
     expect(hand(r, 'h1').outcome).toBe(null);
     expect(() => setOutcome(r, 'h1', 'BLACKJACK')).toThrow(/solo incassa/);
     expect(hand(setOutcome(r, 'h1', 'PUSH'), 'h1').outcome).toBe('PUSH');
@@ -141,20 +141,24 @@ describe('Blackjack — assicurazione', () => {
 });
 
 describe('Blackjack — scelte dei giocatori', () => {
-  it('nessun turno: ognuno sceglie quando vuole; finite le scelte tocca al banco', () => {
-    let r = setup([100, 100]);
-    r = play(r, 'h2', 'STAND');
-    expect(r.phase).toBe('PLAYING');
-    r = play(play(r, 'h1', 'HIT'), 'h1', 'STAND');
-    expect(r.phase).toBe('SETTLEMENT');
-    expect(() => act(r, 'h1', 'HIT', RICH)).toThrow(/chiuse/);
+  it('si registra solo ciò che muove fiches: carta e stai restano al tavolo', () => {
+    const r = setup([100], { surrender: 'LATE' });
+    expect(allowedActions(r, hand(r, 'h1'), RICH)).toEqual(['DOUBLE', 'SPLIT', 'SURRENDER']);
+    for (const type of ['HIT', 'STAND']) expect(() => act(r, 'h1', type, RICH)).toThrow(/non consentita/);
   });
 
-  it('dopo aver chiesto carta restano solo carta e stai', () => {
-    const r = setup([100], { surrender: 'LATE' });
-    expect(allowedActions(r, hand(r, 'h1'), RICH)).toEqual(['HIT', 'STAND', 'DOUBLE', 'SPLIT', 'SURRENDER']);
-    const hit = play(r, 'h1', 'HIT');
-    expect(allowedActions(hit, hand(hit, 'h1'), RICH)).toEqual(['HIT', 'STAND']);
+  it('chi non cambia la puntata non fa nulla: passa al banco il dealer, e da lì non si raddoppia più', () => {
+    let r = play(setup([100, 100]), 'h2', 'DOUBLE'); // nessun turno: il secondo può farlo prima del primo
+    expect(r.phase).toBe('PLAYING');
+    r = closePlaying(r);
+    expect(r.phase).toBe('SETTLEMENT');
+    expect(() => act(r, 'h1', 'DOUBLE', RICH)).toThrow(/chiuse/);
+  });
+
+  it('se le regole non prevedono raddoppi, split o rese si passa subito al banco', () => {
+    const none = { doubleRule: 'NONE', splitAllowed: false, surrender: 'NONE' };
+    expect(setup([100], none).phase).toBe('SETTLEMENT');
+    expect(offerInsurance(setup([100], { ...none, insurance: true }), false, rich).phase).toBe('SETTLEMENT');
   });
 
   it('il raddoppio impegna un’altra puntata e chiude la mano', () => {
@@ -184,7 +188,7 @@ describe('Blackjack — scelte dei giocatori', () => {
 
   it('senza resplit e senza raddoppio dopo lo split', () => {
     const r = play(setup([100], { resplit: false, doubleAfterSplit: false }), 'h1', 'SPLIT');
-    expect(allowedActions(r, hand(r, 'h1'), RICH)).toEqual(['HIT', 'STAND']);
+    expect(allowedActions(r, hand(r, 'h1'), RICH)).toEqual([]);
   });
 
   it('l’assicurazione resta sulla mano di partenza dopo lo split', () => {
@@ -212,7 +216,7 @@ describe('Blackjack — scelte dei giocatori', () => {
   });
 
   it('chi lascia il tavolo non blocca la mano', () => {
-    const r = playerLeft(play(setup([100, 100]), 'h1', 'STAND'), 'P2');
+    const r = playerLeft(play(setup([100, 100]), 'h1', 'DOUBLE'), 'P2');
     expect(r.phase).toBe('SETTLEMENT');
   });
 });
@@ -220,10 +224,10 @@ describe('Blackjack — scelte dei giocatori', () => {
 describe('Blackjack — esiti e pagamenti', () => {
   it('il Blackjack pagato subito chiude la mano; «Paga tutti» riguarda solo le altre', () => {
     let r = setOutcome(setup([100, 100, 100]), 'h1', 'BLACKJACK');
-    expect(() => act(r, 'h1', 'HIT', RICH)).toThrow(/già conclusa/);
+    expect(() => act(r, 'h1', 'DOUBLE', RICH)).toThrow(/già conclusa/);
     r = setOutcome(r, 'h2', 'LOSS'); // ha sballato
-    expect(() => setAllOutcomes(r, 'WIN')).toThrow(/Chiudi prima/);
-    r = setAllOutcomes(play(r, 'h3', 'STAND'), 'WIN');
+    expect(() => setAllOutcomes(r, 'WIN')).toThrow(/Premi prima/);
+    r = setAllOutcomes(closePlaying(r), 'WIN');
     expect(r.hands.map((h) => h.outcome)).toEqual(['BLACKJACK', 'LOSS', 'WIN']);
     expect(allMarked(r)).toBe(true);
     expect(r.hands.map((h) => handPayout(r, h).returned)).toEqual([250, 0, 200]);
@@ -232,11 +236,11 @@ describe('Blackjack — esiti e pagamenti', () => {
   it('un esito segnato per errore si toglie e il giocatore può continuare', () => {
     let r = setOutcome(setup([100, 100]), 'h1', 'LOSS');
     r = setOutcome(r, 'h1', null);
-    expect(allowedActions(r, hand(r, 'h1'), RICH)).toContain('HIT');
+    expect(allowedActions(r, hand(r, 'h1'), RICH)).toContain('DOUBLE');
   });
 
-  it('nessun Blackjack su mani divise, raddoppiate o con carte chieste', () => {
-    for (const action of ['SPLIT', 'DOUBLE', 'HIT'])
+  it('nessun Blackjack su mani divise o raddoppiate', () => {
+    for (const action of ['SPLIT', 'DOUBLE'])
       expect(() => setOutcome(play(setup([100, 100]), 'h1', action), 'h1', 'BLACKJACK')).toThrow(/prime due/);
   });
 
@@ -250,7 +254,7 @@ describe('Blackjack — esiti e pagamenti', () => {
   });
 
   it('pareggio, sconfitta e vittoria raddoppiata', () => {
-    let r = play(play(play(setup([100, 100, 100]), 'h1', 'DOUBLE'), 'h2', 'STAND'), 'h3', 'STAND');
+    let r = closePlaying(play(setup([100, 100, 100]), 'h1', 'DOUBLE'));
     r = setOutcome(setOutcome(setOutcome(r, 'h1', 'WIN'), 'h2', 'PUSH'), 'h3', 'LOSS');
     expect(r.hands.map((h) => handPayout(r, h).returned)).toEqual([400, 100, 0]);
   });

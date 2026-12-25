@@ -102,13 +102,15 @@ describe('scelte dei giocatori', () => {
     ok(await bet('Bruno', 100));
     ok(await dealerPost('close-betting'));
     const { id: handId } = await handOf('Anna');
-    expectError(await phones.Bruno.post('/api/play/bj/action').send({ handId, type: 'STAND' }), 'FORBIDDEN');
-    expect((await dealerPost('action', { handId, type: 'STAND' })).status).toBe(404);
-    // Nessun turno: Bruno può scegliere prima di Anna
-    ok(await action('Bruno', 'STAND'));
-    ok(await action('Anna', 'HIT'));
-    ok(await action('Anna', 'STAND'));
-    expect((await round()).phase).toBe('SETTLEMENT');
+    expectError(await phones.Bruno.post('/api/play/bj/action').send({ handId, type: 'DOUBLE' }), 'FORBIDDEN');
+    expect((await dealerPost('action', { handId, type: 'DOUBLE' })).status).toBe(404);
+    // Carta e stai si dicono al tavolo: il server non le accetta
+    for (const type of ['HIT', 'STAND']) expectError(await action('Anna', type), 'VALIDATION');
+    // Nessun turno: Bruno può raddoppiare prima di Anna
+    ok(await action('Bruno', 'DOUBLE'));
+    expect((await round()).phase).toBe('PLAYING');
+    ok(await action('Anna', 'DOUBLE'));
+    expect((await round()).phase).toBe('SETTLEMENT'); // nessuno ha più scelte: tocca al banco da solo
   });
 
   it('split e raddoppio impegnano altre fiches; senza saldo vengono rifiutati', async () => {
@@ -121,9 +123,9 @@ describe('scelte dei giocatori', () => {
     ok(await action('Anna', 'SPLIT'));
     expect(await total('Anna')).toMatchObject({ locked: 200 });
     ok(await action('Anna', 'DOUBLE'));
-    ok(await action('Anna', 'STAND', {}, 1));
     expect(await total('Anna')).toMatchObject({ locked: 300 });
-    ok(await dealerPost('close-playing')); // Bruno non ha scelto
+    ok(await dealerPost('close-playing'));
+    expectError(await action('Anna', 'DOUBLE', {}, 1), 'INVALID_STATE'); // tocca al banco: troppo tardi
     ok(await dealerPost('outcome-all', { outcome: 'WIN' }));
     expect((await total('Anna')).total).toBe(1300);
     expect((await total('Bruno')).total).toBe(200);
@@ -174,11 +176,10 @@ describe('esiti e pagamenti', () => {
     ok(await dealerPost('close-betting'));
     ok(await outcome('Anna', 'BLACKJACK'));
     expect((await handOf('Anna')).payout).toEqual({ returned: 250, profit: 150 });
-    expectError(await action('Anna', 'HIT'), 'INVALID_STATE');
-    ok(await action('Bruno', 'STAND'));
-    ok(await action('Carla', 'HIT'));
-    expectError(await dealerPost('outcome-all', { outcome: 'WIN' }), 'INVALID_STATE'); // Carla sta scegliendo
+    expectError(await action('Anna', 'DOUBLE'), 'INVALID_STATE');
     ok(await outcome('Carla', 'LOSS')); // ha sballato
+    expectError(await dealerPost('outcome-all', { outcome: 'WIN' }), 'INVALID_STATE'); // non tocca ancora al banco
+    ok(await dealerPost('close-playing'));
     expect((await round()).phase).toBe('SETTLEMENT');
     ok(await dealerPost('outcome-all', { outcome: 'WIN' }));
     expect((await total('Anna')).total).toBe(1150);
@@ -212,7 +213,7 @@ describe('esiti e pagamenti', () => {
     await setup({}, { Anna: 1000 });
     ok(await bet('Anna', 100));
     ok(await dealerPost('close-betting'));
-    ok(await action('Anna', 'STAND'));
+    ok(await dealerPost('close-playing'));
     const results = await Promise.all([1, 2, 3].map(() => dealerPost('outcome-all', { outcome: 'WIN' })));
     expect(results.filter((r) => r.status < 300)).toHaveLength(1);
     expect((await total('Anna')).total).toBe(1100);
@@ -297,7 +298,6 @@ describe('assicurazione', () => {
     ok(await dealerPost('offer-insurance', { offer: true }));
     ok(await action('Anna', 'INSURANCE', { amount: 50 }));
     ok(await dealerPost('dealer-blackjack', { hasBlackjack: false }));
-    ok(await action('Anna', 'STAND'));
     ok(await outcome('Anna', 'WIN'));
     expect((await total('Anna')).total).toBe(1050);
     expect((await dealerView(dealer, sid)).lastBlackjack.players[0].net).toBe(50);

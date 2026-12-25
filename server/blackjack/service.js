@@ -161,7 +161,7 @@ export async function bjCancelBet(ctx, participantId, handId) {
   await ctx.audit('BJ_CANCEL_BET', { participant: hand.nickname, amount: hand.bet });
 }
 
-/** Assicurazione, carta, stai, raddoppia, dividi, resa: le registra solo il giocatore. */
+/** Assicurazione, raddoppio, split e resa: muovono le fiches del giocatore, quindi li registra solo lui. */
 export async function bjAction(ctx, participantId, { handId, type, amount }) {
   assertStatus(ctx.session, ['RUNNING']);
   const { round, state } = await requireRound(ctx);

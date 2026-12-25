@@ -1,5 +1,6 @@
 // Comandi del dealer nel blackjack: una casella per giocatore con la puntata e tre esiti (incassa, push, paga).
-// Le scelte di gioco arrivano dai telefoni: qui si vedono, non si registrano.
+// Raddoppi, split, assicurazioni e rese arrivano dai telefoni: qui si vedono, non si registrano.
+// Carta e stai si dicono a voce e non passano dall'app.
 import { BJ_OUTCOME_LABELS, BJ_PHASE_LABELS } from '../../../shared/index.js';
 import { send } from '../../api.js';
 import { cx, h } from '../../dom.js';
@@ -14,8 +15,8 @@ const OUTCOMES = [
   ['WIN', 'Paga', 'win'],
 ];
 const HAND_STATUS = {
-  ACTIVE: 'sta scegliendo…',
-  STOOD: 'sta',
+  ACTIVE: 'in gioco',
+  STOOD: 'in gioco', // stessa riga anche quando tocca al banco: i pulsanti sotto non si spostano
   DOUBLED: 'raddoppia',
   SURRENDERED: 'si arrende: metà puntata',
 };
@@ -111,8 +112,8 @@ export function createBlackjackControl({ confirm }) {
         ];
       case 'PLAYING':
         return [
-          `${choosing(count(r.hands.filter((x) => x.status === 'ACTIVE' && !x.outcome)))}. Puoi già pagare i Blackjack e incassare chi sballa.`,
-          command(base, 'close-playing', {}, {}, 'Chiudi le scelte'),
+          'Servi i giocatori: puoi già pagare i Blackjack e incassare chi sballa. Quando hanno finito, passa al banco.',
+          command(base, 'close-playing', {}, primary, 'Tocca al banco'),
         ];
       case 'SETTLEMENT': {
         const open = r.hands.some((x) => !x.outcome);
@@ -175,7 +176,7 @@ export function createBlackjackControl({ confirm }) {
     if (r.phase === 'BETTING') return 'puntata fatta';
     if (x.outcome) return BJ_OUTCOME_LABELS[x.outcome].toLowerCase();
     if (r.phase === 'INSURANCE' && !x.insuranceDecided) return 'assicurazione?';
-    return r.phase === 'PLAYING' || x.status !== 'ACTIVE' ? HAND_STATUS[x.status] : null;
+    return HAND_STATUS[x.status] ?? null;
   }
 
   function hand(v, r, x, base) {

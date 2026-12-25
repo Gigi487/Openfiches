@@ -6,8 +6,9 @@ import { chips, signed, toneOf } from '../../format.js';
 import { icon } from '../../icons.js';
 import { badge, button, card, createActions } from '../../ui.js';
 
-const STATUS = { ACTIVE: 'In gioco', STOOD: 'Stai', DOUBLED: 'Raddoppiata', SURRENDERED: 'Resa' };
-const ORDER = ['HIT', 'STAND', 'DOUBLE', 'SPLIT', 'SURRENDER'];
+const STATUS = { ACTIVE: 'In gioco', STOOD: 'In gioco', DOUBLED: 'Raddoppiata', SURRENDERED: 'Resa' };
+// Solo le scelte che muovono fiches: carta e stai si dicono al tavolo
+const ORDER = ['DOUBLE', 'SPLIT', 'SURRENDER'];
 
 export function createBlackjackPlayer() {
   const actions = createActions();
@@ -114,14 +115,15 @@ export function createBlackjackPlayer() {
     const act = (type, amount) => () =>
       actions.run(id(type), () => send('/play/bj/action', { handId: x.id, type, amount }));
     const main = ORDER.filter((a) => can.includes(a));
+    const mustAnswer = can.includes('NO_INSURANCE'); // il dealer aspetta solo la risposta sull'assicurazione
     const tone = x.outcome
       ? ({ WIN: 'positive', BLACKJACK: 'positive', PUSH: 'neutral' }[x.outcome] ?? 'negative')
-      : can.length
+      : mustAnswer
         ? 'brass'
         : 'neutral';
 
     return card(
-      cx('pad', can.length && 'my-turn'),
+      cx('pad', mustAnswer && 'my-turn'),
       h(
         'div',
         { class: 'row between top' },
@@ -140,7 +142,7 @@ export function createBlackjackPlayer() {
         ),
         badge(
           tone,
-          x.outcome ? BJ_OUTCOME_LABELS[x.outcome] : can.length ? 'Tocca a te' : STATUS[x.status],
+          x.outcome ? BJ_OUTCOME_LABELS[x.outcome] : mustAnswer ? 'Tocca a te' : STATUS[x.status],
         ),
       ),
       x.payout
@@ -159,7 +161,7 @@ export function createBlackjackPlayer() {
             'Ritira la puntata',
           )
         : null,
-      can.includes('INSURANCE') || can.includes('NO_INSURANCE')
+      mustAnswer
         ? h(
             'div',
             { class: 'mt' },
@@ -197,7 +199,7 @@ export function createBlackjackPlayer() {
                 {
                   key: a,
                   size: 'lg',
-                  variant: a === 'STAND' ? 'primary' : a === 'SURRENDER' ? 'danger' : 'secondary',
+                  variant: a === 'SURRENDER' ? 'danger' : 'secondary',
                   loading: actions.busy === id(a),
                   onclick: act(a),
                 },
@@ -208,6 +210,9 @@ export function createBlackjackPlayer() {
               ),
             ),
           )
+        : null,
+      r.phase === 'PLAYING' && main.length
+        ? h('p', { class: 'tiny faint center mt' }, 'Solo se vuoi cambiare la puntata: carta e stai si dicono al dealer.')
         : null,
     );
   }

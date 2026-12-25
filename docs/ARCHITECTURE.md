@@ -206,7 +206,7 @@ Nome, nome del dealer e accesso si cambiano in qualunque stato attivo; in `CLOSE
 | `INSURANCE_ASK` | il dealer risponde a «Offri assicurazione?» |
 | `INSURANCE` | ogni giocatore sceglie se assicurarsi |
 | `DEALER_CHECK` | il dealer dice se ha Blackjack |
-| `PLAYING` | i giocatori scelgono, senza un ordine imposto; il dealer può già pagare i Blackjack e incassare chi sballa |
+| `PLAYING` | si servono le carte. Chi vuole raddoppia, divide o si arrende dal telefono, senza un ordine imposto; il dealer può già pagare i Blackjack e incassare chi sballa, poi preme «Tocca al banco». La fase si salta se le regole non prevedono nessuna di queste scelte |
 | `SETTLEMENT` | il dealer segna gli esiti che mancano |
 
 Quando ogni mano ha un esito, il pagamento è automatico e si apre la mano successiva. Fa eccezione una mano riaperta con «Correggi questa mano» (`reopened`): lì i pagamenti si confermano con un pulsante, per poter cambiare più esiti.
@@ -225,7 +225,7 @@ Quando ogni mano ha un esito, il pagamento è automatico e si apre la mano succe
 - **Regole configurabili**: mazzi, posti, puntata minima e massima, pagamento del blackjack (3:2, 6:5, 1:1), soft 17 (stand o hit), double (sempre, 9–11, 10–11, mai), double dopo split, split, numero massimo di mani, resplit, resplit degli assi, carta sugli assi divisi, insurance, surrender (no, early, late), carta coperta (peek o no-hole-card), mani per giocatore. Mazzi, soft 17 e carta coperta servono solo a ricordare ai giocatori le regole del tavolo.
 - **Pagamenti**: vittoria 1:1; blackjack secondo la regola (100 a 3:2 = 150 di profitto più i 100 restituiti); pareggio = restituzione; resa = metà della puntata restituita; assicurazione 2:1. Le frazioni (per esempio 6:5 su 15) sono arrotondate per difetto.
 - **Split e double**: la puntata aggiuntiva viene bloccata al momento dell'azione. Senza fiches sufficienti l'azione non viene proposta e, se richiesta comunque, viene rifiutata.
-- **Carte**: restano al tavolo. L'app non le registra e non calcola totali: gli esiti li segna il dealer.
+- **Carte**: restano al tavolo. L'app non le registra e non calcola totali: gli esiti li segna il dealer. Anche «carta» e «stai» si dicono a voce, perché non muovono fiches: di conseguenza l'app non sa se una mano ha già chiesto carta, e il dealer controlla che raddoppi, split e rese arrivino al momento giusto (altrimenti «Annulla ultima azione»).
 - **Paga tutti / Incassa tutti**: valgono per le mani senza esito. Un Blackjack già pagato 3:2 o un push già segnato non cambiano.
 
 ## Accesso: lobby, giocatori e dealer
@@ -238,7 +238,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 - **Lobby private o con approvazione**: chi entra resta in attesa e non vede nulla finché il dealer non lo accetta.
 - **Dealer**: solo il dispositivo che crea la lobby. Non esiste un modo per aggiungerne un altro. Un dispositivo può gestire più lobby e, nello stesso tempo, essere seduto come giocatore in una di esse: i due cookie sono indipendenti. Ogni lobby gestita è una riga di `dealer_grants`, verificata su ogni richiesta e su ogni iscrizione WebSocket. Se il cookie si perde (dati del browser cancellati, dispositivo cambiato) la lobby non è più gestibile e si chiude per inattività.
 - **Schede doppie**: nello stesso browser solo una scheda di `/gioca` è attiva. Le altre si scollegano e offrono «Usa questa scheda».
-- **Presenza**: il dealer vede chi è collegato. Una disconnessione non cambia nulla al tavolo: nel poker allo scadere del tempo il server fa check o fold; nel Blackjack il dealer chiude le scelte e chi non ha risposto sta. Nessuno sceglie al posto del giocatore.
+- **Presenza**: il dealer vede chi è collegato. Una disconnessione non cambia nulla al tavolo: nel poker allo scadere del tempo il server fa check o fold; nel Blackjack la puntata resta com'è e il dealer va avanti. Nessuno sceglie al posto del giocatore.
 
 ## Sicurezza
 
@@ -266,7 +266,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 | Chi resta senza fiches mentre i rebuy sono aperti | Non è ancora eliminato: può rientrare. Se non rientra, in classifica conta come uscito nella sua ultima mano; nella stessa mano precede chi aveva più fiches. |
 | Buy-in nel cash game | Assegnato dal dealer, entro minimo e massimo configurati. Nel torneo lo stack iniziale è automatico all'avvio. |
 | Chi fa avanzare le strade del poker | Il dealer, che distribuisce le carte reali. Il server indica quando il giro è chiuso. |
-| Giocatore assente o disconnesso | Il dealer non sceglie mai per lui. Poker: allo scadere del tempo check o fold automatico. Blackjack: il dealer chiude le scelte e la mano sta. |
+| Giocatore assente o disconnesso | Il dealer non sceglie mai per lui. Poker: allo scadere del tempo check o fold automatico. Blackjack: la puntata resta com'è, perché raddoppi e split può registrarli solo il giocatore. |
 | "Premi" del torneo | Solo punti virtuali di classifica, mostrati nella classifica finale: non diventano fiches e non hanno alcun valore economico. |
 | Frazioni nei pagamenti del Blackjack | Arrotondamento per difetto, deterministico e documentato. |
 | Più dispositivi per lo stesso giocatore | Uno solo attivo; un nuovo dispositivo subentra con l'approvazione del dealer. |

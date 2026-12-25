@@ -84,8 +84,6 @@ export const BJ_OUTCOME_LABELS = {
 };
 
 export const BJ_ACTION_LABELS = {
-  HIT: 'Carta',
-  STAND: 'Stai',
   DOUBLE: 'Raddoppia',
   SPLIT: 'Dividi',
   SURRENDER: 'Resa',

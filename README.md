@@ -72,7 +72,7 @@ Dietro HTTPS imposta `NODE_ENV=production`, `COOKIE_SECURE=true` e un PostgreSQL
 
 1. Le puntate sono già aperte. Ogni giocatore punta dal telefono e può ritirare la puntata finché il dealer non preme **Chiudi le puntate**.
 2. **Offri assicurazione?** Se il banco mostra un asso, il dealer la offre e i giocatori scelgono. Poi il dealer dice se ha Blackjack.
-3. I giocatori scelgono dal telefono: carta, stai, raddoppia, dividi, resa. Il dealer non può scegliere per loro; se qualcuno non risponde usa **Chiudi le scelte**.
+3. Il dealer serve le carte. **Carta** e **stai** si dicono a voce: il telefono serve solo a chi vuole raddoppiare, dividere o arrendersi, perché cambia la puntata. Finiti i giocatori, il dealer preme **Tocca al banco**.
 4. Il dealer segna l'esito di ogni puntata: **Incassa**, **Push**, **Paga**, oppure **BJ 3:2** per un Blackjack naturale. **Paga tutti** e **Incassa tutti** valgono per chi non ha ancora un esito.
 5. Con l'ultimo esito le fiches vengono pagate e le puntate si riaprono. Se c'è un errore: **Correggi questa mano**.
 
@@ -98,7 +98,7 @@ I motori di gioco si provano anche da soli, senza database:
 npm run test:unit
 ```
 
-La suite avvia il server vero e gli parla via HTTP e WebSocket. Ogni file usa un proprio database temporaneo, quindi i dati di sviluppo non vengono toccati. Stato attuale: **9 file, 139 test, tutti superati**.
+La suite avvia il server vero e gli parla via HTTP e WebSocket. Ogni file usa un proprio database temporaneo, quindi i dati di sviluppo non vengono toccati. Stato attuale: **9 file, 140 test, tutti superati**.
 
 | File | Cosa verifica |
 |---|---|

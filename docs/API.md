@@ -79,7 +79,7 @@ Tutte le rotte tranne `lookup` e `join` richiedono il cookie `fiches_device`. Un
 | POST | `/poker/action` | `{ type: FOLD\|CHECK\|CALL\|BET\|RAISE\|ALL_IN, amount? }` | azione nel proprio turno. Per BET e RAISE `amount` è il **totale** della puntata nel giro. |
 | POST | `/bj/bet` | `{ amount }` | conferma la puntata del Blackjack: le fiches passano a "impegnate" |
 | POST | `/bj/cancel-bet` | `{ handId }` | ritira la propria puntata, finché il dealer non chiude le puntate |
-| POST | `/bj/action` | `{ handId, type: HIT\|STAND\|DOUBLE\|SPLIT\|SURRENDER\|INSURANCE\|NO_INSURANCE, amount? }` | azione su una propria mano. `amount` solo per un'assicurazione parziale. |
+| POST | `/bj/action` | `{ handId, type: DOUBLE\|SPLIT\|SURRENDER\|INSURANCE\|NO_INSURANCE, amount? }` | scelta che muove fiches su una propria mano; carta e stai non si registrano. `amount` solo per un'assicurazione parziale. |
 | POST | `/sit-out` | `{ value }` | salta le prossime mani / torna in gioco |
 | POST | `/leave` | | lascia il tavolo. Le puntate già in una mano di poker restano nel piatto; una puntata di Blackjack non ancora giocata viene rimborsata. |
 
@@ -146,7 +146,7 @@ Richiedono che il dispositivo gestisca la lobby `:id` (`fiches_dealer` + autoriz
 | POST | `/:id/bj/offer-insurance` | `{ offer }` | risposta a «Offri assicurazione?» (solo se prevista dalle regole) |
 | POST | `/:id/bj/close-insurance` | | non aspetta chi non ha ancora scelto: resta senza assicurazione |
 | POST | `/:id/bj/dealer-blackjack` | `{ hasBlackjack }` | il banco ha Blackjack? Se sì l'assicurazione viene pagata 2:1 e la mano passa agli esiti |
-| POST | `/:id/bj/close-playing` | | chiude le scelte dei giocatori: chi non ha risposto sta |
+| POST | `/:id/bj/close-playing` | | «Tocca al banco»: da qui i giocatori non possono più raddoppiare, dividere o arrendersi |
 | POST | `/:id/bj/outcome` | `{ handId, outcome: WIN\|LOSS\|PUSH\|BLACKJACK\|SURRENDER\|null }` | esito di una puntata (`null` lo toglie). Con l'ultimo esito la mano viene pagata e le puntate si riaprono |
 | POST | `/:id/bj/outcome-all` | `{ outcome: WIN\|LOSS }` | «Paga tutti» o «Incassa tutti»: vale per chi non ha ancora un esito |
 | POST | `/:id/bj/settle` | | conferma i pagamenti di una mano riaperta per correggerla |
