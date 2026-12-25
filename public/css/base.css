@@ -1,0 +1,443 @@
+/*
+  Token di design — "panno verde in sala poco illuminata".
+  Contrasti misurati (WCAG) su fondo base #0B1410 / superficie raised-2 #1A2B23:
+    ink    #ECEFEA  16.1 / 12.8   testo principale
+    ink-2  #A3B1A8   8.4 /  6.7   testo secondario
+    ink-3  #95A39B   7.1 /  5.7   didascalie (≥ 4.5:1 su ogni superficie)
+    brass  #D9B45A   9.5 /  7.5   azione principale (testo #1A1405 su brass: 9.3:1)
+    win    #5BD69A  10.3 /  8.2   vincite / esiti positivi
+    loss   #F78A8A   8.0 /  6.3   perdite / azioni distruttive
+    info   #7CB7FF   9.0 /  7.1   informazioni
+    warn   #F2B544  10.2 /  8.1   attese, sospensioni
+  Sul panno i riflessi schiariscono il fondo: lì i testi secondari usano toni più chiari (vedi .felt).
+  Ogni testo è almeno 4.5:1, ogni bordo che serve a riconoscere un campo almeno 3:1.
+  Le dimensioni del testo si scrivono calc(15rem / 16) = 15px: così seguono quella scelta nel browser.
+  Un colore = un significato: brass solo per l'azione principale, mai su azioni distruttive.
+*/
+:root {
+  --base: #0b1410;
+  --raised: #13201a;
+  --raised-2: #1a2b23;
+  --raised-3: #233830;
+  --felt: #0e3b2c;
+  --line: rgb(236 239 234 / 0.1);
+  --line-strong: rgb(236 239 234 / 0.2);
+  --field-line: #7d8b83;
+  --hover: rgb(255 255 255 / 0.05);
+  --well: rgb(11 20 16 / 0.6);
+  --ink: #ecefea;
+  --ink-2: #a3b1a8;
+  --ink-3: #95a39b;
+  --brass: #d9b45a;
+  --brass-hover: #e6c477;
+  --brass-ink: #1a1405;
+  --win: #5bd69a;
+  --loss: #f78a8a;
+  --info: #7cb7ff;
+  --warn: #f2b544;
+
+  --font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+  padding: 0;
+}
+html {
+  color-scheme: dark;
+  background: var(--base);
+  /* Spostandosi con Tab l'elemento non finisce mai sotto le barre fisse */
+  scroll-padding-block: 88px 104px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  min-height: 100dvh;
+  background: radial-gradient(120% 80% at 50% -10%, rgb(14 59 44 / 0.55), transparent 60%), var(--base);
+  color: var(--ink);
+  font: 400 calc(15rem / 16) / 1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+input,
+select {
+  /* 16px evita lo zoom automatico di iOS sui campi */
+  font: 400 calc(16rem / 16) / 1.45 var(--font);
+  color: inherit;
+}
+input::placeholder {
+  color: var(--ink-3);
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th {
+  font-weight: 500;
+  text-align: left;
+}
+summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: calc(14rem / 16);
+  font-weight: 500;
+  cursor: pointer;
+}
+summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(-45deg);
+  transition: transform 150ms var(--ease);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+::selection {
+  background: rgb(217 180 90 / 0.35);
+}
+[hidden] {
+  display: none;
+}
+
+/* ── Testo ── */
+h2,
+h3 {
+  font: inherit;
+}
+h1 {
+  font: 700 calc(24rem / 16) / 1.2 var(--font-display);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.section {
+  font-size: calc(15rem / 16);
+  font-weight: 600;
+}
+.title {
+  font-size: calc(17rem / 16);
+  font-weight: 600;
+}
+.heading {
+  font: 700 calc(20rem / 16) / 1.3 var(--font-display);
+}
+.overline {
+  font-size: calc(13rem / 16);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.overline:not(.warn) {
+  color: var(--ink-3);
+}
+.small {
+  font-size: calc(13rem / 16);
+}
+.tiny {
+  font-size: calc(12rem / 16);
+}
+.medium {
+  font-weight: 500;
+}
+.strong {
+  font-weight: 600;
+}
+.ink {
+  color: var(--ink);
+}
+.muted {
+  color: var(--ink-2);
+}
+.faint {
+  color: var(--ink-3);
+}
+.brass {
+  color: var(--brass);
+}
+.win {
+  color: var(--win);
+}
+.loss {
+  color: var(--loss);
+}
+.warn {
+  color: var(--warn);
+}
+/* Gli importi sono sempre a cifre tabellari: non "saltano" quando cambiano */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.amount {
+  font: 700 calc(44rem / 16) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.pot {
+  font: 700 calc(28rem / 16) / 1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.phase {
+  font: 700 calc(24rem / 16) / 1.2 var(--font-display);
+}
+.code-inline {
+  letter-spacing: 0.08em;
+}
+.code-text {
+  letter-spacing: 0.2em;
+}
+.code-text::placeholder {
+  letter-spacing: 0.1em;
+}
+.code-huge {
+  font-size: calc(38rem / 16);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+  overflow-wrap: anywhere;
+}
+.right {
+  text-align: right;
+}
+.center {
+  text-align: center;
+}
+/* Solo per i lettori di schermo */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* "Vai al contenuto": compare con il primo Tab */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--brass);
+  color: var(--brass-ink);
+  font-weight: 600;
+}
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* ── Disposizione ── */
+.stack,
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.stack-sm {
+  gap: 8px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.tight {
+  gap: 6px;
+}
+.between {
+  justify-content: space-between;
+}
+.top {
+  align-items: flex-start;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.push {
+  margin-left: auto;
+}
+.self-start {
+  align-self: flex-start;
+}
+.self-center {
+  align-self: center;
+}
+.grid-2,
+.grid-3,
+.grid-4,
+.stats-3,
+.stats-5 {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid-3,
+.stats-3,
+.stats-5 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mt-sm {
+  margin-top: 8px;
+}
+.mt {
+  margin-top: 12px;
+}
+.stack > .mt,
+.stack-sm > .mt {
+  margin-top: 0;
+}
+.mt-lg {
+  margin-top: 28px;
+}
+.pad {
+  padding: 16px;
+}
+.pad-sm {
+  padding: 12px;
+}
+.pad-lg {
+  padding: 20px;
+}
+.pad-x {
+  padding-inline: 16px;
+}
+.pad-y {
+  padding-block: 12px;
+}
+.divided > * + * {
+  border-top: 1px solid var(--line);
+}
+.scroll-x {
+  position: relative; /* tiene dentro anche i testi .sr-only, che altrimenti allargherebbero la pagina */
+  overflow-x: auto;
+}
+/* Chi ha passato o non è più al tavolo: attenuato ma ancora leggibile (lo dice comunque un'etichetta) */
+.dim {
+  opacity: 0.87;
+}
+
+/* ── Movimento ── */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes chip-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes pulse-soft {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(217 180 90 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(217 180 90 / 0);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Contrasto aumentato: testi secondari e bordi più marcati */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: #cbd5ce;
+    --ink-3: #aebbb3;
+    --line: rgb(236 239 234 / 0.3);
+    --line-strong: rgb(236 239 234 / 0.5);
+    --field-line: #cbd5ce;
+  }
+}
+
+/* Le barre fisse lasciano intravedere il contenuto, salvo diversa preferenza */
+.glass {
+  background: rgb(11 20 16 / 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--raised);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

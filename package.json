@@ -1,0 +1,26 @@
+{
+  "name": "fiches-vanilla",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gestione digitale delle fiches per Poker e Blackjack in JavaScript puro (crediti esclusivamente ludici)",
+  "engines": { "node": ">=22.4" },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "start": "node server/index.js",
+    "db:start": "node scripts/dev-db.js",
+    "db:migrate": "node scripts/migrate.js",
+    "db:reset": "node scripts/reset-db.js",
+    "integrity": "node scripts/integrity.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
+    "test": "node scripts/test.js",
+    "test:unit": "node --test \"test/unit/*.test.js\""
+  },
+  "dependencies": {
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^19.0.0-beta.20"
+  }
+}

@@ -1,0 +1,575 @@
+/* ── Schermate a colonna singola: home, ingresso, lobby chiusa ── */
+.narrow {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 448px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+}
+.closed {
+  max-width: 512px;
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 12px 0 0;
+  text-align: center;
+}
+.hero h1 {
+  margin-top: 12px;
+  font-size: calc(34rem / 16);
+}
+.hero-chips {
+  display: flex;
+}
+.hero-chips .chip + .chip {
+  margin-left: -12px;
+}
+.hero-chips .chip:nth-child(2) {
+  transform: translateY(-8px);
+}
+.hero ~ .card {
+  margin-top: 20px;
+}
+.list-head {
+  padding: 12px 16px 4px;
+}
+.lobby-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+}
+.lobby-link .grow > * {
+  display: block;
+}
+.lobby-link .code-inline {
+  display: inline;
+}
+.code-input {
+  min-height: 64px;
+  border-radius: 16px;
+  font-size: calc(28rem / 16);
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-align: center;
+}
+.code-input::placeholder {
+  font-size: calc(18rem / 16);
+  letter-spacing: 0.15em;
+}
+.legal {
+  margin-top: auto;
+  padding-top: 32px;
+  text-align: center;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--ink-2);
+}
+.centered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60dvh;
+  padding: 24px 20px;
+}
+.message {
+  width: 100%;
+  max-width: 384px;
+  text-align: center;
+}
+.message h1 {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: calc(20rem / 16);
+}
+
+/* ── Area dealer ── */
+.bar {
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+  background: rgb(11 20 16 / 0.7);
+}
+.bar-inner,
+.shell-main {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-inline: max(16px, env(safe-area-inset-left));
+}
+.bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 700 calc(18rem / 16) / 1 var(--font-display);
+}
+.area-tag {
+  color: var(--ink-3);
+  font-size: calc(14rem / 16);
+}
+.shell-main {
+  padding-block: 12px max(40px, env(safe-area-inset-bottom));
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+.page-title {
+  min-width: 0;
+}
+.gate {
+  max-width: 512px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tiles-4 {
+  margin-bottom: 20px;
+}
+.pane-tabs {
+  margin-bottom: 16px;
+}
+.dashboard {
+  display: grid;
+  gap: 20px;
+}
+.show-game .pane:not(.pane-game),
+.show-players .pane:not(.pane-players),
+.show-ledger .pane:not(.pane-ledger) {
+  display: none;
+}
+.pane {
+  min-width: 0;
+}
+.new-lobby,
+.summary-grid {
+  display: grid;
+  gap: 24px;
+}
+.summary-grid {
+  align-items: start;
+}
+.new-lobby > *,
+.summary-grid > * {
+  min-width: 0;
+}
+.preset {
+  display: inline-flex;
+}
+.preset-own .btn:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.preset-own .btn:last-child {
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+}
+.from-sm {
+  display: none;
+}
+.narrow-only {
+  display: block;
+  font-weight: 400;
+}
+@media (min-width: 640px) {
+  .from-sm {
+    display: inline;
+  }
+  .narrow-only {
+    display: none;
+  }
+}
+/* Telefono del dealer: intestazione compatta, così i comandi di gioco si vedono senza scorrere */
+@media (max-width: 639.98px) {
+  .page-head {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .page-actions {
+    gap: 6px;
+    width: 100%;
+  }
+  .page-actions .btn {
+    min-width: 44px;
+    padding-inline: 11px;
+    white-space: nowrap;
+  }
+  .page-actions .btn:not(.btn-ghost) {
+    font-size: calc(14rem / 16);
+  }
+  .page-actions .btn:not(.btn-ghost) .icon {
+    display: none;
+  }
+  /* Totale e ultima azione passano sotto il nome (.narrow-only) */
+  .hand-table :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+  .hand-table :is(th, td):nth-child(3) {
+    padding-right: 16px;
+  }
+  .page-actions .btn-ghost + .btn:not(.btn-ghost) {
+    margin-left: auto;
+  }
+  .tiles-4 {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tiles-4 .tile {
+    padding: 8px 12px;
+  }
+  .tiles-4 .tile-value,
+  .tile-code {
+    font-size: calc(19rem / 16);
+  }
+}
+@media (min-width: 768px) {
+  .tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .tiles-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hands {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 1024px) {
+  .pane-tabs {
+    display: none;
+  }
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto 1fr;
+  }
+  .dashboard .pane.pane {
+    display: block;
+  }
+  .pane-game {
+    grid-row: span 2;
+  }
+  .new-lobby {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+  .summary-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+/* Giocatori */
+.requests {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(242 181 68 / 0.08);
+}
+.requests .overline {
+  margin-bottom: 8px;
+}
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.player-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+}
+.player-open .tiny,
+.player-open .right > * {
+  display: block;
+}
+/* Le misure in rem crescono con il testo: quando è grande i saldi vanno a capo invece di schiacciare il nome */
+.player-row,
+.player-open {
+  flex-wrap: wrap;
+}
+.player-open {
+  flex-basis: 12rem;
+}
+.player-open .grow {
+  flex-basis: 5.5rem;
+}
+.player-open .medium {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.player-open .strong {
+  font-size: calc(16rem / 16);
+}
+.seat {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--raised-3);
+  color: var(--ink-2);
+  font-size: calc(13rem / 16);
+  font-weight: 600;
+}
+.filters {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-list {
+  max-height: 560px;
+  padding-inline: 16px;
+  overflow-y: auto;
+}
+
+/* Gioco */
+.hand-head {
+  align-items: flex-end;
+  padding: 16px;
+}
+.pots {
+  padding: 0 16px 12px;
+}
+.data thead th {
+  padding: 8px;
+  color: var(--ink-2);
+  font-size: calc(12rem / 16);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.data .right {
+  text-align: right;
+}
+.data tbody :is(th, td) {
+  padding: 10px 8px;
+  border-top: 1px solid var(--line);
+}
+.data tbody th {
+  font-weight: 400;
+}
+.data :is(th, td):first-child {
+  padding-left: 16px;
+}
+.data :is(th, td):last-child {
+  padding-right: 16px;
+}
+.wide {
+  min-width: 760px;
+}
+@media (min-width: 640px) {
+  .hand-table {
+    min-width: 520px;
+  }
+}
+.hand-table thead {
+  background: rgb(0 0 0 / 0.2);
+}
+.on-turn {
+  background: rgb(0 0 0 / 0.3);
+  box-shadow: inset 4px 0 0 var(--brass);
+}
+.log {
+  max-height: 256px;
+  padding-bottom: 8px;
+  overflow-y: auto;
+  font-size: calc(14rem / 16);
+}
+.log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.ante {
+  font-size: calc(15rem / 16);
+  font-weight: 500;
+}
+.hands {
+  display: grid;
+  gap: 12px;
+}
+.bj-box {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.bj-hand {
+  display: grid;
+  gap: 2px;
+}
+.bj-hand + .bj-hand {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+/* Esiti: pulsanti larghi uguali, comodi da premere in fretta */
+.outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.outcomes .choice {
+  justify-content: center;
+  padding: 0 6px;
+}
+
+/* ── Giocatore ── */
+.player {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 512px;
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+.player-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 8px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.offline-banner + .player-bar {
+  top: 0;
+}
+.table-name {
+  color: var(--ink-2);
+  font: 400 calc(13rem / 16) / 1.4 var(--font);
+  letter-spacing: 0;
+}
+.player-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.player-main {
+  flex: 1;
+  padding: 16px 16px calc(84px + env(safe-area-inset-bottom));
+}
+.balances .strong {
+  font-size: calc(22rem / 16);
+}
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 128px));
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+}
+.tab-bar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  color: var(--ink-2);
+  font-size: calc(12rem / 16);
+  font-weight: 500;
+}
+.tab-bar button[aria-current] {
+  color: var(--brass);
+}
+.seats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seats li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.2);
+}
+.seats .on-turn {
+  background: rgb(0 0 0 / 0.35);
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.seat-name {
+  flex: 1 1 5.5rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.seat-amounts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.seat-stack {
+  min-width: 56px;
+  font-size: calc(14rem / 16);
+  text-align: right;
+}
+.seat-bet {
+  min-width: 48px;
+  text-align: right;
+}
+.action-bar {
+  position: sticky;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  z-index: 10;
+}
+.my-turn {
+  border-color: rgb(217 180 90 / 0.6);
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+.action-bar .btn,
+.grid-4 .btn {
+  padding-inline: 6px;
+}
+.bet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+.bet-confirm {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+/* Poco spazio in altezza (telefono di traverso, zoom al 400%): le barre fisse coprirebbero il tavolo */
+@media (max-height: 480px) {
+  .player-bar,
+  .action-bar,
+  .tab-bar {
+    position: static;
+  }
+  .player-main {
+    padding-bottom: 16px;
+  }
+}
