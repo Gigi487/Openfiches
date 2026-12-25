@@ -18,12 +18,22 @@ const answers = () =>
     socket.once('error', () => resolve(false));
   });
 
-// Ctrl+C arriva anche ai processi figli, che si chiudono da soli: qui basta attenderli
+// Ctrl+C (SIGINT) e chiusura della finestra (SIGHUP) fermano il server da soli:
+// qui basta restare vivi quanto serve per chiudere il database, in fondo al file.
 process.on('SIGINT', () => {});
+process.on('SIGHUP', () => {});
 
 let localDb = null;
 if (Number(database.port) === LOCAL_PORT && !(await answers())) {
-  localDb = node(['scripts/dev-db.js'], ['ignore', 'inherit', 'inherit', 'ipc']);
+  // windowsHide separa il database da questa finestra: altrimenti la X lo spegnerebbe di colpo.
+  // Funziona solo se l'output passa da "pipe" e non da "inherit".
+  localDb = spawn(process.execPath, ['scripts/dev-db.js'], {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    windowsHide: true,
+  });
+  localDb.stdout.pipe(process.stdout);
+  localDb.stderr.pipe(process.stderr);
   await Promise.race([new Promise((resolve) => localDb.once('message', resolve)), exit(localDb)]);
 }
 
