@@ -338,6 +338,9 @@ h1 {
 .grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+span.block {
+  display: block;
+}
 .mt-sm {
   margin-top: 8px;
 }

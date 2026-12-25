@@ -51,7 +51,7 @@ export function Join(code) {
         {
           label: 'Il tuo nome al tavolo',
           for: 'nick',
-          hint: 'Da 2 a 24 caratteri: lettere, numeri, spazi. Usa sempre lo stesso nome per ritrovare il tuo saldo.',
+          hint: 'Da 2 a 24 caratteri: lettere, numeri, spazi. Lo vedono il dealer e gli altri giocatori.',
           error,
         },
         input({

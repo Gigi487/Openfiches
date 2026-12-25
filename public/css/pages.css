@@ -573,3 +573,9 @@
     padding-bottom: 16px;
   }
 }
+
+/* Testo di una richiesta di ingresso: se accanto ai pulsanti non ha abbastanza spazio, i pulsanti vanno sotto */
+.request-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

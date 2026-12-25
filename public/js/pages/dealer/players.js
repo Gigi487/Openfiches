@@ -4,7 +4,7 @@ import { api, send } from '../../api.js';
 import { chipPicker, chipTotal } from '../../components/chip.js';
 import { ledgerRow } from '../../components/ledger.js';
 import { cx, h, refresh, watcher } from '../../dom.js';
-import { chips, dateTime, signed } from '../../format.js';
+import { chips, dateTime, deviceName, signed } from '../../format.js';
 import { icon } from '../../icons.js';
 import {
   abbr,
@@ -95,16 +95,23 @@ export function createPlayersPanel({ onOpen, onChips }) {
             ),
           ),
         ),
-        v.pendingDevices.map((d) =>
-          h(
+        v.pendingDevices.map((d) => {
+          // Il posto richiesto esiste già, con il suo saldo: il dealer deve sapere che cosa sta consegnando
+          const p = v.participants.find((x) => x.id === d.participantId);
+          const returning = p?.status === 'LEFT';
+          return h(
             'li',
             { key: d.authSessionId, class: 'row wrap between' },
             h(
               'span',
-              { class: 'grow' },
+              { class: 'request-text' },
               h('span', { class: 'medium' }, d.nickname),
-              h('span', { class: 'muted' }, ' da un nuovo dispositivo'),
-              h('span', { class: 'tiny faint' }, ` · ${d.userAgent ?? 'dispositivo sconosciuto'}`),
+              h('span', { class: 'muted' }, returning ? ' vuole rientrare' : ' da un nuovo dispositivo'),
+              h('span', { class: 'num' }, ` · saldo ${chips(p?.balances.total ?? 0)}`),
+              p?.connected
+                ? h('span', { class: 'small warn block' }, 'È ancora collegato dall’altro telefono: potrebbe non essere la stessa persona.')
+                : null,
+              h('span', { class: 'small muted block' }, `Chiede da: ${deviceName(d.userAgent)}`),
             ),
             h(
               'span',
@@ -116,18 +123,18 @@ export function createPlayersPanel({ onOpen, onChips }) {
               ),
               act(
                 `${base}/devices/${d.authSessionId}/approve`,
-                { variant: 'positive', 'aria-label': `Sposta qui ${d.nickname}` },
-                'Sposta qui',
+                { variant: 'positive', 'aria-label': `${returning ? 'Fai rientrare' : 'Sposta qui'} ${d.nickname}` },
+                returning ? 'Fai rientrare' : 'Sposta qui',
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
       v.pendingDevices.length
         ? h(
             'p',
             { class: 'tiny faint mt' },
-            'Approvando, il giocatore continua dal nuovo dispositivo e quello precedente viene scollegato.',
+            'Il nome non basta a riconoscere una persona: controlla chi ha il telefono in mano. Chi autorizzi usa il saldo di quel giocatore, e il dispositivo precedente viene scollegato.',
           )
         : null,
     );
@@ -695,7 +702,7 @@ export function createPlayerSheet({ confirm, onChips }) {
                     h(
                       'li',
                       { key: x.id },
-                      `${x.status === 'ACTIVE' ? 'Attivo' : 'In attesa'} · ${x.userAgent ?? 'sconosciuto'} · ultimo accesso ${dateTime(x.lastSeenAt)}`,
+                      `${x.status === 'ACTIVE' ? 'Attivo' : 'In attesa'} · ${deviceName(x.userAgent)} · ultimo accesso ${dateTime(x.lastSeenAt)}`,
                     ),
                   ),
                 ),

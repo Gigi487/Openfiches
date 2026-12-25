@@ -130,7 +130,7 @@ export function PlayerApp() {
             { class: 'warn' },
             `Hai ${chips(locked)} fiches impegnate nella mano in corso: se lasci ora la mano viene abbandonata.`,
           )
-        : 'Potrai rientrare in qualsiasi momento finché la lobby è aperta.',
+        : 'Il tuo saldo resta registrato. Per rientrare servirà l’autorizzazione del dealer.',
       onConfirm: leave,
     });
 
@@ -218,7 +218,7 @@ export function PlayerApp() {
         h(
           'p',
           { class: 'muted' },
-          'Il tuo saldo resta registrato. Per rientrare inserisci di nuovo il codice della lobby e lo stesso nome.',
+          'Il tuo saldo resta registrato. Per rientrare inserisci di nuovo codice e nome: il dealer controllerà che sia tu.',
         ),
         button(
           { block: true, variant: 'danger', class: 'mt', onclick: () => askLeave(v.me.balances.locked) },

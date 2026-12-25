@@ -129,7 +129,7 @@ export function Home() {
           {
             label: 'Il tuo nome al tavolo',
             for: 'nick',
-            hint: 'Usa sempre lo stesso nome per ritrovare il tuo saldo.',
+            hint: 'È il nome che vedono il dealer e gli altri giocatori.',
             error: tried && nameError,
           },
           input({

@@ -62,7 +62,7 @@ Dietro HTTPS imposta `NODE_ENV=production`, `COOKIE_SECURE=true` e un PostgreSQL
 ## Come funziona una lobby
 
 1. **Crea lobby** (dalla home): nome, gioco, regole (con preset pronti) e codice per i giocatori (proposto, modificabile). Il dispositivo che la crea ne è l'unico dealer.
-2. **Entra** (dalla home, o con il QR code): i giocatori inseriscono codice e nome. Se il nome è già seduto al tavolo con un altro telefono, il nuovo dispositivo resta in attesa finché il dealer non lo autorizza.
+2. **Entra** (dalla home, o con il QR code): i giocatori inseriscono codice e nome. Se il nome è già stato usato nella lobby, da chi è seduto o da chi è uscito, il nuovo dispositivo resta in attesa finché il dealer non lo autorizza: il nome da solo non dà accesso al saldo di nessuno.
 3. **Fiches a tutti**: assegna lo stesso importo a tutti i giocatori in una volta. Per un giocatore solo c'è il pulsante *Fiches* accanto al suo nome.
 4. Una lobby dimenticata si chiude da sola: dopo **30 minuti** senza attività se la partita è in corso (con un avviso 5 minuti prima), dopo **3 ore** se è sospesa o non è mai iniziata. Le puntate in corso vengono restituite.
 

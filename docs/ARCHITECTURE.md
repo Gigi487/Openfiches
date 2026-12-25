@@ -234,7 +234,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 
 - **Codice**: 4–10 lettere o cifre, scelto dal dealer o generato (6 caratteri senza simboli ambigui), più un QR code generato localmente (nessun servizio esterno) che porta a `/j/CODICE`.
 - **Giocatori**: entrano con codice e nome. Il nome è univoco nella lobby. Il cookie `fiches_device` lega il dispositivo al suo posto.
-- **Rientro**: lo stesso dispositivo torna al proprio posto. Chi era uscito rientra con lo stesso nome e ritrova il proprio saldo. Se il nome è seduto con un altro dispositivo, il nuovo resta in attesa e decide il dealer: senza PIN né account è l'unico modo per evitare che qualcuno prenda il posto di un altro. Il rientro non crea mai un nuovo giocatore, un nuovo saldo o nuovi movimenti.
+- **Rientro**: chi non ha lasciato il tavolo torna al proprio posto dallo stesso dispositivo, perché lo riconosce il cookie. **Il nome da solo non dà mai accesso a un posto esistente**: da un altro dispositivo, o dopo aver lasciato il tavolo, chi scrive quel nome resta in attesa, senza vedere saldo né storico, finché il dealer non lo autorizza. Senza PIN né account è l'unico modo per evitare che qualcuno prenda il posto di un altro. Il dealer vede il saldo in gioco e se il giocatore è ancora collegato dall'altro telefono. Il rientro non crea mai un nuovo giocatore, un nuovo saldo o nuovi movimenti.
 - **Lobby private o con approvazione**: chi entra resta in attesa e non vede nulla finché il dealer non lo accetta.
 - **Dealer**: solo il dispositivo che crea la lobby. Non esiste un modo per aggiungerne un altro. Un dispositivo può gestire più lobby e, nello stesso tempo, essere seduto come giocatore in una di esse: i due cookie sono indipendenti. Ogni lobby gestita è una riga di `dealer_grants`, verificata su ogni richiesta e su ogni iscrizione WebSocket. Se il cookie si perde (dati del browser cancellati, dispositivo cambiato) la lobby non è più gestibile e si chiude per inattività.
 - **Schede doppie**: nello stesso browser solo una scheda di `/gioca` è attiva. Le altre si scollegano e offrono «Usa questa scheda».
@@ -270,6 +270,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 | "Premi" del torneo | Solo punti virtuali di classifica, mostrati nella classifica finale: non diventano fiches e non hanno alcun valore economico. |
 | Frazioni nei pagamenti del Blackjack | Arrotondamento per difetto, deterministico e documentato. |
 | Più dispositivi per lo stesso giocatore | Uno solo attivo; un nuovo dispositivo subentra con l'approvazione del dealer. |
+| Qualcuno scrive il nome di un altro | Non ottiene nulla senza il sì del dealer, sia che il giocatore sia seduto sia che abbia lasciato il tavolo. |
 | Amministratore | Non esiste: ogni lobby ha un solo dealer, il dispositivo che l'ha creata. Integrità e backup restano script da riga di comando per chi gestisce il server. |
 | Ordine di gioco nel Blackjack | Non imposto dall'app: al tavolo si vede già a chi tocca, e un ordine rigido bloccherebbe tutti per un telefono distratto. |
 | Preset di configurazione | Quattro preset pronti nel codice; quelli personali restano sul dispositivo del dealer, perché senza account non c'è un proprietario a cui legarli nel database. |

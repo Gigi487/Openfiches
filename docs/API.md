@@ -71,7 +71,7 @@ Tutte le rotte tranne `lookup` e `join` richiedono il cookie `fiches_device`. Un
 | Metodo | Percorso | Corpo / query | Descrizione |
 |---|---|---|---|
 | GET | `/lookup/:code` | | informazioni pubbliche della lobby: nome, gioco, stato, se serve l'approvazione, nome del dealer |
-| POST | `/join` | `{ code, nickname }` | entra nella lobby o rientra. Risponde `{ participantId, sessionId, participantStatus, deviceStatus, message }`. Stesso dispositivo: nessun nuovo accesso. Nome di chi era uscito: rientra con il suo saldo. Nome già seduto con un altro dispositivo: `deviceStatus: "PENDING"`, decide il dealer. |
+| POST | `/join` | `{ code, nickname }` | entra nella lobby o rientra. Risponde `{ participantId, sessionId, participantStatus, deviceStatus, message }`. Stesso dispositivo: nessun nuovo accesso. Nome già usato nella lobby, da chi è seduto con un altro dispositivo o da chi era uscito: `deviceStatus: "PENDING"`, decide il dealer (`/devices/:authId/…`). |
 | GET | `/state` | | vista completa del giocatore (la stessa inviata con `player:view`) o `{ pending: true }` |
 | GET | `/history` | `limit≤200`, `before` (seq) | i propri movimenti, dal più recente |
 | GET | `/results` | | i propri risultati mano per mano |
