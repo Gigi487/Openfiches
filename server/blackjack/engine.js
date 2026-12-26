@@ -9,7 +9,8 @@
 //   INSURANCE      i giocatori scelgono se assicurarsi
 //   DEALER_CHECK   il dealer dichiara se il banco ha Blackjack
 //   PLAYING        chi vuole raddoppia, divide o si arrende dal telefono, senza ordine di turno
-//   SETTLEMENT     scelte chiuse dal dealer: il dealer incassa, pareggia o paga
+//                  e il dealer segna gli esiti: con l'ultimo si paga
+//   SETTLEMENT     come PLAYING, ma nessuno può più cambiare la puntata
 //   COMPLETE       mano pagata
 
 import { AppError, fail } from '../lib/errors.js';
@@ -264,16 +265,6 @@ export function act(prev, handId, type, available, insuranceAmount) {
   return { round: r, effects };
 }
 
-/** «Tocca al banco»: da qui nessuno può più raddoppiare, dividere o arrendersi. */
-export function closePlaying(prev) {
-  const r = clone(prev);
-  if (r.phase !== 'PLAYING') throw fail.state('Le scelte dei giocatori non sono aperte');
-  lockChoices(r);
-  r.lastAction = 'chiusura delle scelte';
-  advance(r);
-  return r;
-}
-
 /** Giocatore che lascia il tavolo a mano iniziata: le sue mani restano ferme e il dealer le chiude. */
 export function playerLeft(prev, participantId) {
   const r = clone(prev);
@@ -315,16 +306,21 @@ export function setOutcome(prev, handId, outcome) {
   return r;
 }
 
-/** «Paga tutti» e «Incassa tutti»: valgono solo per le mani che non hanno ancora un esito. */
+/** «Paga tutti» e «Incassa tutti»: chiudono la mano per chi non ha ancora un esito. */
 export function setAllOutcomes(prev, outcome) {
   const r = clone(prev);
-  if (r.phase !== 'SETTLEMENT') throw fail.state('Premi prima «Tocca al banco»');
+  if (r.phase !== 'PLAYING' && r.phase !== 'SETTLEMENT')
+    throw fail.state('Gli esiti si segnano dopo la chiusura delle puntate');
   const open = r.hands.filter((h) => !h.outcome);
   if (!open.length) throw fail.state('Tutte le mani hanno già un esito');
   if (outcome === 'WIN' && r.dealer.blackjack === true)
     throw fail.illegal('Il banco ha Blackjack: solo incassa o push');
   for (const h of open) h.outcome = outcome;
+  // Contro un Blackjack del banco nessuno vince: chi paga tutti ha già detto che il banco non ce l'ha
+  if (outcome === 'WIN') r.dealer.blackjack ??= false;
   r.lastAction = outcome === 'WIN' ? '«Paga tutti»' : '«Incassa tutti»';
+  lockChoices(r);
+  advance(r);
   return r;
 }
 

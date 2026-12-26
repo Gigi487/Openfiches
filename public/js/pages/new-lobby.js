@@ -1,4 +1,5 @@
 import { BUILTIN_PRESETS, DEFAULT_BLACKJACK, DEFAULT_POKER, GAME_LABELS } from '../../shared/index.js';
+import { announce } from '../accessibility.js';
 import { api, send } from '../api.js';
 import { refreshAuth } from '../auth.js';
 import { blackjackConfigForm, pokerConfigForm } from '../components/config-form.js';
@@ -83,19 +84,17 @@ export function NewLobby() {
   }
   function usePreset(p) {
     configs[gameType] = { ...(gameType === 'POKER' ? DEFAULT_POKER : DEFAULT_BLACKJACK), ...p.config };
-    toast(`Preset “${p.name}” caricato`);
+    announce(`Preset ${p.name} caricato`);
     refresh();
   }
 
   const lobbyCard = () =>
     card(
       'pad stack',
-      h('h2', { class: 'section' }, 'Lobby'),
       field(
         {
           label: 'Nome della lobby',
           for: 'lobby-name',
-          hint: 'Lo vedono i giocatori quando entrano.',
           error: tried && nameError(),
         },
         input({
@@ -118,9 +117,8 @@ export function NewLobby() {
       ),
       field(
         {
-          label: 'Codice per i giocatori',
+          label: 'Codice',
           for: 'lobby-code',
-          hint: 'Da 4 a 10 lettere o cifre. Lascia la proposta o scegline uno tuo.',
           error: tried && codeError(),
         },
         h(
@@ -142,7 +140,6 @@ export function NewLobby() {
         {
           label: 'Il tuo nome (facoltativo)',
           for: 'dealer-name',
-          hint: 'Compare ai giocatori e nel registro delle operazioni.',
         },
         input({
           id: 'dealer-name',
@@ -158,11 +155,10 @@ export function NewLobby() {
   const accessCard = () =>
     card(
       'pad',
-      h('h2', { class: 'section' }, 'Accesso dei giocatori'),
+      h('h2', { class: 'section' }, 'Accesso'),
       toggle({
         id: 'priv',
         label: 'Lobby privata',
-        description: 'Entra solo chi approvi tu',
         checked: isPrivate,
         onChange: (v) => (isPrivate = v),
       }),
@@ -176,7 +172,6 @@ export function NewLobby() {
       toggle({
         id: 'open',
         label: 'Apri subito agli ingressi',
-        description: 'I giocatori possono entrare con il codice',
         checked: openNow,
         onChange: (v) => (openNow = v),
       }),
@@ -187,7 +182,6 @@ export function NewLobby() {
     return card(
       'pad',
       h('h2', { class: 'section' }, `Regole di ${GAME_LABELS[gameType]}`),
-      h('p', { class: 'muted' }, 'Parti da una configurazione pronta e modificala come vuoi.'),
       h(
         'div',
         { class: 'row wrap mt' },
@@ -226,20 +220,24 @@ export function NewLobby() {
           { class: 'stack' },
           lobbyCard(),
           accessCard(),
-          button(
-            {
-              variant: 'primary',
-              size: 'lg',
-              block: true,
-              loading: actions.busy === 'create',
-              onclick: create,
-            },
-            'Crea lobby',
+          h(
+            'div',
+            { class: 'create-bar' },
+            button(
+              {
+                variant: 'primary',
+                size: 'lg',
+                block: true,
+                loading: actions.busy === 'create',
+                onclick: create,
+              },
+              'Crea lobby',
+            ),
           ),
           h(
             'p',
             { class: 'small faint' },
-            'Sarai l’unico dealer: la lobby si gestisce solo da questo dispositivo e da questo browser.',
+            'La lobby si gestisce solo da questo browser.',
           ),
         ),
         h(
@@ -262,7 +260,6 @@ export function NewLobby() {
                 {
                   label: 'Salva queste regole come preset',
                   for: 'preset',
-                  hint: 'Resta su questo dispositivo.',
                 },
                 input({
                   id: 'preset',
@@ -273,7 +270,7 @@ export function NewLobby() {
                 }),
               ),
             ),
-            button({ disabled: presetName.trim().length < 2, onclick: savePreset }, 'Salva preset'),
+            button({ disabled: presetName.trim().length < 2, onclick: savePreset }, 'Salva'),
           ),
         ),
       ),

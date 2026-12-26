@@ -145,7 +145,6 @@ export async function transition(ctx, action) {
       ctx.notify('all', {
         kind: 'INFO',
         title: 'Si gioca!',
-        message: 'La sessione è iniziata',
         tone: 'positive',
       });
       break;
@@ -158,7 +157,6 @@ export async function transition(ctx, action) {
       ctx.notify('all', {
         kind: 'TABLE_PAUSED',
         title: 'Tavolo sospeso',
-        message: 'Le operazioni riprenderanno appena il dealer riapre il tavolo',
         tone: 'warning',
       });
       break;
@@ -233,8 +231,7 @@ export async function closeSession(ctx, opts) {
   await ctx.audit('SESSION_CLOSE', { forced: !!round });
   ctx.notify('all', {
     kind: 'SESSION_CLOSED',
-    title: 'Sessione conclusa',
-    message: 'Puoi consultare il riepilogo finale',
+    title: 'Partita conclusa',
     tone: 'neutral',
   });
   ctx.touchTimers();
@@ -334,33 +331,19 @@ export async function joinSession(input) {
           message: 'Sei già collegato a questo tavolo da questo dispositivo.',
         };
       }
-      const otherDevices = await ctx.tx.authSessions.count({
-        participantId: p.id,
-        status: ['ACTIVE', 'PENDING'],
-        ...(input.currentDevice ? { id: { not: input.currentDevice.authSessionId } } : {}),
+      // Il nome non prova chi sei: chiunque può scrivere quello di un altro. Che il giocatore sia seduto o sia uscito,
+      // il nuovo dispositivo non vede e non fa nulla finché il dealer, che vede chi ha il telefono in mano, non lo autorizza.
+      const returning = p.status === 'LEFT';
+      deviceStatus = 'PENDING';
+      message = returning
+        ? 'Il dealer deve autorizzare il tuo rientro.'
+        : 'Questo nome è già al tavolo. Il dealer deve autorizzare il nuovo dispositivo.';
+      ctx.notify('dealer', {
+        kind: 'INFO',
+        title: returning ? `${p.nickname} chiede di rientrare` : `Richiesta di accesso per ${p.nickname}`,
+        message: 'Controlla chi è prima di autorizzare',
+        tone: 'warning',
       });
-      if (p.status === 'LEFT' && otherDevices === 0) {
-        // Rientro di chi era uscito: nessun dispositivo attivo da proteggere
-        if (needsApproval) {
-          await ctx.tx.participants.update({ id: p.id }, { status: 'PENDING', leftAt: null });
-          message = 'Bentornato! Il dealer deve approvare il tuo rientro.';
-          ctx.notify('dealer', { kind: 'INFO', title: `${p.nickname} chiede di rientrare`, tone: 'warning' });
-        } else {
-          await activate(ctx, p);
-          message = 'Bentornato al tavolo.';
-        }
-      } else {
-        // Il nickname è già al tavolo con un altro dispositivo: senza account non c'è modo
-        // di provare chi sia, quindi decide il dealer (che vede chi ha il telefono in mano).
-        deviceStatus = 'PENDING';
-        message = 'Questo nome è già al tavolo. Il dealer deve autorizzare il nuovo dispositivo.';
-        ctx.notify('dealer', {
-          kind: 'INFO',
-          title: `Richiesta di accesso per ${p.nickname}`,
-          message: 'Nuovo dispositivo da autorizzare',
-          tone: 'warning',
-        });
-      }
     } else {
       const max = ctx.session.config.maxPlayers;
       const occupying = await ctx.tx.participants.count({

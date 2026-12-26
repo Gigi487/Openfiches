@@ -2,12 +2,12 @@
 import { GAME_LABELS, PARTICIPANT_STATUS_LABELS, SESSION_STATUS_LABELS } from '../../shared/index.js';
 import { api } from '../api.js';
 import { rulesList } from '../components/rules.js';
-import { shell } from '../components/shell.js';
+import { meta, shell } from '../components/shell.js';
 import { cx, h, refresh } from '../dom.js';
 import { chips, dateTime, signed, toneOf } from '../format.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
-import { abbr, badge, button, card, loadingLine, pair, tile } from '../ui.js';
+import { abbr, badge, button, card, loadingLine, pair, fact } from '../ui.js';
 
 const download = (href, label) =>
   h('a', { class: 'btn btn-secondary btn-md', href }, icon('download', 18), label);
@@ -17,7 +17,7 @@ function resultsTable(s) {
   const cell = (value, className) => h('td', { class: cx('num right', className) }, value);
   return card(
     null,
-    h('h2', { class: 'section card-head' }, 'Classifica e risultati individuali'),
+    h('h2', { class: 'section card-head' }, 'Classifica'),
     h(
       'div',
       // Raggiungibile con Tab: chi usa solo la tastiera deve poterla scorrere di lato
@@ -33,7 +33,8 @@ function resultsTable(s) {
             null,
             h('th', { scope: 'col' }, abbr('#', 'Posizione')),
             h('th', { scope: 'col' }, 'Giocatore'),
-            ['Ricevute', 'Ritirate', 'Puntate', 'Vinte', 'Perse', 'Mani', 'Finale', 'Risultato'].map((t) =>
+            // Prima ciò che conta: sul telefono il resto si raggiunge scorrendo di lato
+            ['Finale', 'Risultato', 'Ricevute', 'Ritirate', 'Puntate', 'Vinte', 'Perse', 'Mani vinte'].map((t) =>
               h('th', { scope: 'col', class: 'right' }, t),
             ),
           ),
@@ -54,21 +55,16 @@ function resultsTable(s) {
                 p.status !== 'ACTIVE'
                   ? h('span', { class: 'small faint' }, ` · ${PARTICIPANT_STATUS_LABELS[p.status]}`)
                   : null,
-                r.prize ? [' ', badge('brass', `${chips(r.prize)} punti`)] : null,
+                r.prize ? [' ', badge('accent', `${chips(r.prize)} punti`)] : null,
               ),
-              [p.received, p.withdrawn, p.wagered, p.won, p.lost].map((n) => cell(chips(n))),
-              cell([p.hands, h('span', { class: 'faint' }, ' (', h('span', { class: 'sr-only' }, 'vinte '), `${p.handsWon})`)]),
               cell(chips(r.final), 'strong'),
               cell(signed(r.result), `strong ${toneOf(r.result)}`),
+              [p.received, p.withdrawn, p.wagered, p.won, p.lost].map((n) => cell(chips(n))),
+              cell(`${p.handsWon} su ${p.hands}`),
             );
           }),
         ),
       ),
-    ),
-    h(
-      'p',
-      { class: 'tiny faint card-foot' },
-      'Risultato = saldo finale + fiches ritirate − fiches ricevute. Mani tra parentesi: mani vinte.',
     ),
   );
 }
@@ -79,30 +75,27 @@ function summaryView(s) {
   const { ok, issues } = s.integrity;
   return [
     h(
-      'div',
-      { class: 'tiles' },
-      tile('Giocatori', s.players.filter((p) => p.status !== 'REJECTED').length),
-      tile('Mani giocate', settled, voided ? `${voided} ${voided === 1 ? 'annullata' : 'annullate'}` : null),
-      tile('Fiches assegnate', chips(s.totals.issued)),
-      tile('Fiches ritirate', chips(s.totals.withdrawn)),
-      tile('Saldi finali', chips(s.totals.inPlay), `${s.totals.movements} movimenti`),
+      'dl',
+      { class: 'facts' },
+      fact('Giocatori', s.players.filter((p) => p.status !== 'REJECTED').length),
+      fact('Mani giocate', settled, voided ? `${voided} ${voided === 1 ? 'annullata' : 'annullate'}` : null),
+      fact('Fiches assegnate', chips(s.totals.issued)),
+      s.totals.withdrawn ? fact('Fiches ritirate', chips(s.totals.withdrawn)) : null,
+      fact('Saldi finali', chips(s.totals.inPlay)),
     ),
-    card(
-      cx('pad row top', ok ? 'edge-win' : 'edge-loss'),
-      icon('shield', 20, ok ? 'win' : 'loss'),
-      h(
-        'div',
-        null,
-        h('p', { class: 'strong' }, ok ? 'Contabilità verificata' : 'Anomalie contabili rilevate'),
-        h(
-          'p',
-          { class: 'muted' },
-          ok
-            ? 'Ogni movimento è bilanciato e i saldi corrispondono al registro.'
-            : issues.map((i) => i.message).join(' · '),
+    // La contabilità si controlla sempre: se torna non c'è niente da dire
+    ok
+      ? null
+      : card(
+          'pad row top edge-loss',
+          icon('shield', 20, 'loss'),
+          h(
+            'div',
+            null,
+            h('p', { class: 'strong' }, 'Anomalie contabili'),
+            h('p', { class: 'muted' }, issues.map((i) => i.message).join(' · ')),
+          ),
         ),
-      ),
-    ),
     h(
       'div',
       { class: 'summary-grid' },
@@ -110,6 +103,17 @@ function summaryView(s) {
       h(
         'div',
         { class: 'stack' },
+        card(
+          'pad',
+          h('h2', { class: 'section' }, 'Scarica'),
+          h(
+            'div',
+            { class: 'stack-sm mt-sm' },
+            download(`/api/export/${s.session.id}/summary.pdf`, 'Riepilogo PDF'),
+            download(`/api/export/${s.session.id}/results.csv`, 'Risultati CSV'),
+            download(`/api/export/${s.session.id}/ledger.csv`, 'Movimenti CSV'),
+          ),
+        ),
         card(
           'pad',
           h('h2', { class: 'section' }, 'Lobby'),
@@ -123,7 +127,7 @@ function summaryView(s) {
             pair('Conclusa', dateTime(s.session.closedAt)),
           ),
         ),
-        card('pad', h('h2', { class: 'section' }, 'Configurazione'), rulesList(s.session)),
+        card('pad', h('h2', { class: 'section' }, 'Regole'), rulesList(s.session)),
       ),
     ),
   ];
@@ -148,20 +152,13 @@ export function SummaryPage(id) {
     view: () =>
       shell(
         {
-          back: [`/dealer/s/${id}`, 'Lobby'],
+          back: ['/', 'Home'],
           title: s ? `Riepilogo · ${s.session.table}` : 'Riepilogo',
-          badges: s
-            ? [
-                badge('brass', GAME_LABELS[s.session.gameType]),
-                badge('neutral', SESSION_STATUS_LABELS[s.session.status]),
-              ]
-            : null,
+          info: s ? meta(GAME_LABELS[s.session.gameType], SESSION_STATUS_LABELS[s.session.status]) : null,
           actions: s
             ? [
+                button({ variant: 'ghost', onclick: () => go(`/dealer/s/${id}`) }, 'Rivedi il tavolo'),
                 button({ variant: 'primary', onclick: () => go('/crea') }, icon('plus', 18), 'Crea nuova lobby'),
-                download(`/api/export/${id}/summary.pdf`, 'Riepilogo PDF'),
-                download(`/api/export/${id}/results.csv`, 'Risultati CSV'),
-                download(`/api/export/${id}/ledger.csv`, 'Movimenti CSV'),
               ]
             : null,
         },

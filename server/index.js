@@ -22,9 +22,9 @@ try {
     console.error('Avvio fallito:', e.message);
     process.exit(1);
   });
-  server.listen(config.port, () => {
+  server.listen(config.port, '0.0.0.0', () => {
     console.log(
-      `Fiches in ascolto su http://localhost:${config.port} · lobby in corso ripristinate: ${restored}`,
+      `Fiches in ascolto su http://localhost:${config.port} e tutte le porte lan · lobby in corso ripristinate: ${restored}`,
     );
   });
   const shutdown = async () => {

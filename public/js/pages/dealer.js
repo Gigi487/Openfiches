@@ -5,31 +5,31 @@ import { api, send } from '../api.js';
 import { auth, managesLobby, refreshAuth } from '../auth.js';
 import { ledgerRow } from '../components/ledger.js';
 import { joinUrl, qrCode } from '../components/qr.js';
-import { shell } from '../components/shell.js';
-import { h, refresh, watcher } from '../dom.js';
-import { chips, copyText } from '../format.js';
+import { meta, shell } from '../components/shell.js';
+import { cx, h, isPc, isWidePc, refresh, watcher } from '../dom.js';
 import { icon } from '../icons.js';
 import { follow } from '../realtime.js';
-import { go, link } from '../router.js';
+import { go } from '../router.js';
 import {
-  badge,
   button,
   card,
   connectionDot,
+  copy,
+  copyCode,
   createActions,
   createConfirm,
+  empty,
   loadingLine,
   offlineBanner,
   option,
   select,
   sheet,
   showError,
-  statusTone,
   tabs,
-  tile,
   toast,
 } from '../ui.js';
 import { createBlackjackControl } from './dealer/blackjack.js';
+import { entrance } from './dealer/entrance.js';
 import {
   askReverse,
   createChipsSheet,
@@ -102,26 +102,21 @@ function createLobby(id) {
     change();
     refresh();
   };
-  const copy = async (text, done) =>
-    (await copyText(text))
-      ? toast(done, { tone: 'positive' })
-      : toast('Copia non riuscita: selezionalo a mano', { tone: 'warning' });
 
   function askClose(v, roundActive) {
     confirm.ask({
       title: 'Chiudere la lobby?',
       confirmLabel: roundActive ? 'Annulla la mano e chiudi' : 'Chiudi lobby',
       destructive: true,
-      success: 'Lobby chiusa',
       text: [
         roundActive
           ? h(
               'p',
               { class: 'warn' },
-              'C’è una mano in corso: verrà annullata e tutte le puntate restituite ai giocatori prima della chiusura.',
+              'C’è una mano in corso: viene annullata e le puntate tornano ai giocatori.',
             )
           : null,
-        'I saldi finali vengono registrati e il riepilogo generato. I giocatori collegati vedranno il risultato finale e non potranno più fare operazioni.',
+        'I giocatori vedono il risultato finale e non possono più giocare.',
       ].filter(Boolean),
       onConfirm: async () => {
         await send(`/sessions/${v.id}/close`, { force: roundActive });
@@ -131,20 +126,38 @@ function createLobby(id) {
     });
   }
 
+  /** Pulsante che cambia lo stato della lobby. Il cambiamento si vede da sé: il messaggio è per chi ascolta. */
+  const move = (v, action, message, props, ...children) =>
+    button(
+      {
+        ...props,
+        loading: actions.busy === action,
+        onclick: async () =>
+          (await actions.run(action, () => send(`/sessions/${v.id}/${action}`))) && announce(message),
+      },
+      ...children,
+    );
+
+  /** Il passo che porta alla partita: su PC sta nel riquadro del tavolo, altrimenti in alto con gli altri comandi. */
+  const nextStep = (v, props) =>
+    v.status === 'DRAFT'
+      ? move(v, 'open', 'Tavolo aperto agli ingressi', { variant: 'primary', ...props }, 'Apri agli ingressi')
+      : move(
+          v,
+          'start',
+          'Partita avviata',
+          { variant: 'primary', disabled: !v.participants.some((p) => p.status === 'ACTIVE'), ...props },
+          icon('play', 18),
+          'Avvia partita',
+        );
+  const beforeGame = (v) => v.status === 'DRAFT' || v.status === 'WAITING';
+  /** Su PC, finché si aspettano i giocatori, codice e QR sono già grandi nel riquadro del tavolo. */
+  const showsEntrance = (v) => isPc() && v.status === 'WAITING';
+
   /** Pulsanti in alto: cambiano con lo stato della lobby. */
   function lifecycle(v, roundActive) {
-    const move = (action, message, props, ...children) =>
-      button(
-        {
-          ...props,
-          loading: actions.busy === action,
-          onclick: () => actions.run(action, () => send(`/sessions/${v.id}/${action}`), message),
-        },
-        ...children,
-      );
     // Sui telefoni restano le sole icone, così i comandi stanno su una riga
     const wideLabel = (text) => h('span', { class: 'from-sm' }, text);
-    const hasPlayers = v.participants.some((p) => p.status === 'ACTIVE');
     return [
       auth.device?.sessionId === v.id
         ? button(
@@ -153,57 +166,71 @@ function createLobby(id) {
             wideLabel('Vista giocatore'),
           )
         : null,
-      button(
-        { variant: 'ghost', 'aria-label': 'Mostra codice QR', onclick: () => show(() => (qr = true)) },
-        icon('qr', 18),
-        wideLabel('QR'),
-      ),
+      showsEntrance(v)
+        ? null
+        : button(
+            { variant: 'ghost', 'aria-label': 'Mostra codice QR', onclick: () => show(() => (qr = true)) },
+            icon('qr', 18),
+            wideLabel('QR'),
+          ),
       button(
         { variant: 'ghost', 'aria-label': 'Impostazioni', onclick: () => settings.open(v) },
         icon('settings', 18),
         wideLabel('Impostazioni'),
       ),
+      beforeGame(v) && !isPc() ? nextStep(v) : null,
       {
-        DRAFT: () =>
-          move('open', 'Tavolo aperto agli ingressi', { variant: 'primary' }, 'Apri agli ingressi'),
-        WAITING: () =>
-          move(
-            'start',
-            'Partita avviata',
-            { variant: 'primary', disabled: !hasPlayers },
-            icon('play', 18),
-            'Avvia partita',
-          ),
-        RUNNING: () => move('pause', 'Tavolo sospeso', {}, icon('pause', 18), 'Sospendi'),
-        PAUSED: () => move('resume', 'Gioco ripreso', { variant: 'primary' }, icon('play', 18), 'Riprendi'),
-        CLOSED: () => move('archive', 'Lobby archiviata', {}, 'Archivia'),
+        RUNNING: () => move(v, 'pause', 'Tavolo sospeso', {}, icon('pause', 18), 'Sospendi'),
+        PAUSED: () => move(v, 'resume', 'Gioco ripreso', { variant: 'primary' }, icon('play', 18), 'Riprendi'),
+        CLOSED: () => move(v, 'archive', 'Lobby archiviata', {}, 'Archivia'),
       }[v.status]?.() ?? null,
       isClosed(v)
         ? button({ variant: 'primary', onclick: () => go(`/dealer/s/${v.id}/riepilogo`) }, 'Riepilogo')
         : button(
             { variant: 'danger', onclick: () => askClose(v, roundActive) },
             icon('stop', 18),
-            'Chiudi lobby',
+            'Chiudi',
           ),
     ];
   }
 
   function game(v) {
     if (isClosed(v))
-      return card(
-        'pad-lg',
-        h(
-          'p',
-          { class: 'muted' },
-          `Lobby ${SESSION_STATUS_LABELS[v.status].toLowerCase()}: consultazione in sola lettura.`,
-        ),
-        link(
-          `/dealer/s/${v.id}/riepilogo`,
-          { class: 'text-link' },
-          'Apri il riepilogo con classifica ed esportazioni',
-        ),
-      );
+      return card('pad-lg center muted', `Lobby ${SESSION_STATUS_LABELS[v.status].toLowerCase()}`);
+    if (isPc() && beforeGame(v))
+      return entrance(v, {
+        next: nextStep(v, { size: 'lg' }),
+        onCopy: () => copy(joinUrl(v.code), 'Link copiato'),
+      });
     return (v.gameType === 'POKER' ? poker : blackjack).view(v);
+  }
+
+  const sections = (value, list) =>
+    h('div', { class: 'pane-tabs' }, tabs({ label: 'Sezioni della lobby', value, onChange: (p) => (pane = p), list }));
+
+  /** Telefono: una sezione per volta. PC: il gioco sempre in vista e accanto giocatori e movimenti, in due colonne se c'è posto. */
+  function dashboard(v, waiting) {
+    const tabbed = !isWidePc(); // il titolo è già scritto sulla scheda
+    const playersPane = () => h('div', { key: 'players', class: 'pane pane-players' }, players.view(v, tabbed));
+    const ledgerPane = () => h('div', { key: 'ledger', class: 'pane pane-ledger' }, ledger.view(v, tabbed));
+    const gamePane = h('div', { key: 'game', class: 'pane pane-game' }, game(v));
+    const list = [
+      ['players', `Giocatori · ${v.participants.filter((p) => p.status === 'ACTIVE').length}`, waiting],
+      ['ledger', 'Movimenti'],
+    ];
+    if (!isPc())
+      return [
+        sections(pane, [['game', 'Gioco'], ...list]),
+        h('div', { class: `dashboard show-${pane}` }, gamePane, playersPane(), ledgerPane()),
+      ];
+    if (isWidePc()) return h('div', { class: 'dashboard' }, gamePane, playersPane(), ledgerPane());
+    const side = pane === 'ledger' ? 'ledger' : 'players';
+    return h(
+      'div',
+      { class: 'dashboard' },
+      gamePane,
+      h('div', { class: 'side' }, sections(side, list), side === 'ledger' ? ledgerPane() : playersPane()),
+    );
   }
 
   const qrSheet = (v) =>
@@ -213,18 +240,12 @@ function createLobby(id) {
         'div',
         { class: 'stack center' },
         qrCode(joinUrl(v.code), `Codice QR per entrare nella lobby ${v.code}`),
-        h('p', { class: 'num brass code-huge' }, v.code),
-        h(
-          'p',
-          { class: 'muted' },
-          'Inquadra il QR code con la fotocamera, oppure apri ',
-          h('span', { class: 'medium ink' }, location.host),
-          ' e inserisci il codice.',
-        ),
+        copyCode(v.code, { class: 'code-huge' }),
+        h('p', { class: 'muted' }, location.host),
         button(
           { class: 'self-center', onclick: () => copy(joinUrl(v.code), 'Link copiato') },
           icon('copy', 18),
-          'Copia il link di ingresso',
+          'Copia il link',
         ),
       ),
     );
@@ -239,8 +260,6 @@ function createLobby(id) {
         ? shell({ back: HOME, title: 'Lobby non disponibile' }, card('pad-lg muted', error.message))
         : shell({}, loadingLine('Caricamento della lobby…'));
 
-    const active = v.participants.filter((p) => p.status === 'ACTIVE');
-    const connected = active.filter((p) => p.connected).length;
     const roundActive = v.poker?.status === 'ACTIVE' || v.blackjack?.hands.length > 0;
     const requests = [...v.participants.filter((p) => p.status === 'PENDING'), ...v.pendingDevices].map((p) => p.nickname);
     const waiting = requests.length;
@@ -252,52 +271,20 @@ function createLobby(id) {
         {
           back: HOME,
           title: v.tableName,
-          badges: [
-            badge('brass', GAME_LABELS[v.gameType]),
-            badge(statusTone(v.status), SESSION_STATUS_LABELS[v.status]),
-            v.isPrivate ? badge('neutral', 'Privata') : null,
-            connectionDot(stream.conn),
-          ],
+          info: h(
+            'div',
+            { class: 'lobby-info' },
+            showsEntrance(v) || isClosed(v) ? null : copyCode(v.code),
+            meta(
+              GAME_LABELS[v.gameType],
+              SESSION_STATUS_LABELS[v.status],
+              v.isPrivate && 'Privata',
+              connectionDot(stream.conn),
+            ),
+          ),
           actions: lifecycle(v, roundActive),
         },
-        h(
-          'div',
-          { class: 'tiles tiles-4' },
-          h(
-            'button',
-            { type: 'button', class: 'card tile', onclick: () => show(() => (qr = true)) },
-            h('span', { class: 'small muted' }, 'Codice lobby'),
-            h('span', { class: 'num brass tile-code' }, v.code),
-          ),
-          tile(
-            'Giocatori',
-            active.length,
-            `${connected} collegati${waiting ? ` · ${waiting} in attesa` : ''}`,
-          ),
-          tile('Fiches dei giocatori', chips(v.totalInPlay), 'disponibili + impegnate'),
-          tile('Fiches emesse', chips(-v.bank || 0), 'assegnate meno ritirate'),
-        ),
-        h(
-          'div',
-          { class: 'pane-tabs' },
-          tabs({
-            label: 'Sezioni della lobby',
-            value: pane,
-            onChange: (p) => (pane = p),
-            list: [
-              ['game', 'Gioco'],
-              ['players', 'Giocatori', waiting],
-              ['ledger', 'Movimenti'],
-            ],
-          }),
-        ),
-        h(
-          'div',
-          { class: `dashboard show-${pane}` },
-          h('div', { class: 'pane pane-game' }, game(v)),
-          h('div', { class: 'pane pane-players' }, players.view(v)),
-          h('div', { class: 'pane pane-ledger' }, ledger.view(v)),
-        ),
+        dashboard(v, waiting),
       ),
       chipsSheet.view(v),
       playerSheet.view(v),
@@ -329,7 +316,7 @@ function createLedgerPanel({ confirm }) {
     String(new URLSearchParams({ ...(type && { type }), ...(player && { participantId: player }) }));
 
   return {
-    view(v) {
+    view(v, tabbed) {
       const query = filters();
       watch([query, v.recentLedger[0]?.seq], () => query && load(v.id, query));
       const list = query ? rows : v.recentLedger;
@@ -342,10 +329,10 @@ function createLedgerPanel({ confirm }) {
         h(
           'div',
           { class: 'card-head row between' },
-          h('h2', { class: 'section' }, 'Registro movimenti'),
+          h('h2', { class: cx('section', tabbed && 'sr-only') }, 'Movimenti'),
           h(
             'a',
-            { class: 'text-btn row tight', href: `/api/export/${v.id}/ledger.csv?${query}` },
+            { class: 'text-btn row tight push', href: `/api/export/${v.id}/ledger.csv?${query}` },
             icon('download', 16),
             'CSV',
           ),
@@ -377,7 +364,7 @@ function createLedgerPanel({ confirm }) {
                   }),
                 ),
               )
-            : h('p', { class: 'muted center pad-lg' }, 'Nessun movimento.'),
+            : empty('Nessun movimento'),
       );
     },
   };

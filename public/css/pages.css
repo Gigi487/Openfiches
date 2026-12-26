@@ -1,48 +1,96 @@
-/* ── Schermate a colonna singola: home, ingresso, lobby chiusa ── */
-.narrow {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 448px;
+/* ── Home ── il tavolo da una parte, che cosa fare dall'altra */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
-  margin: 0 auto;
-  padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
-}
-.closed {
-  max-width: 512px;
 }
 .hero {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  margin: 12px 0 0;
-  text-align: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: max(24px, env(safe-area-inset-top)) 24px 0;
+  overflow: hidden;
 }
 .hero h1 {
-  margin-top: 12px;
-  font-size: calc(34rem / 16);
+  font-size: calc(40rem / 16);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.hero p {
+  margin-top: 8px;
+  font-size: calc(16rem / 16);
 }
 .hero-chips {
   display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 20px;
 }
-.hero-chips .chip + .chip {
-  margin-left: -12px;
+.home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 28px 20px max(24px, env(safe-area-inset-bottom));
 }
-.hero-chips .chip:nth-child(2) {
-  transform: translateY(-8px);
+@media (min-width: 900px) {
+  .home {
+    grid-template-columns: 5fr 6fr;
+  }
+  .hero {
+    padding: 48px;
+  }
+  .hero h1 {
+    font-size: calc(60rem / 16);
+  }
+  .hero-chips {
+    gap: 1vw;
+    margin-bottom: 40px;
+  }
+  .hero-chips .tower {
+    width: clamp(48px, 5vw, 84px);
+    height: auto;
+  }
+  .home .legal {
+    margin-top: 0;
+  }
+  .home-main {
+    justify-content: center;
+    padding-block: 40px;
+  }
 }
-.hero ~ .card {
-  margin-top: 20px;
-}
-.list-head {
-  padding: 12px 16px 4px;
+/* Telefono: il tavolo è una fascia bassa, il codice si vede subito */
+@media (max-width: 899.98px) {
+  .home {
+    grid-template-rows: auto 1fr;
+  }
+  .hero {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: 16px;
+    padding-inline: max(20px, calc(50% - 220px)); /* in colonna con il contenuto qui sotto */
+  }
+  .hero > div:first-child {
+    flex: 1 1 8rem;
+    padding-bottom: 20px;
+  }
+  .hero-chips {
+    gap: 6px;
+  }
+  .hero-chips .tower {
+    width: 34px;
+    height: auto;
+  }
 }
 .lobby-link {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
-  padding: 10px 16px;
+  min-height: 60px;
+  padding: 8px var(--pad);
 }
 .lobby-link .grow > * {
   display: block;
@@ -51,102 +99,195 @@
   display: inline;
 }
 .code-input {
-  min-height: 64px;
-  border-radius: 16px;
-  font-size: calc(28rem / 16);
+  min-height: 56px;
+  font-size: calc(22rem / 16);
   font-weight: 600;
-  letter-spacing: 0.25em;
-  text-align: center;
+  letter-spacing: 0.16em;
 }
 .code-input::placeholder {
-  font-size: calc(18rem / 16);
-  letter-spacing: 0.15em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
 }
 .legal {
   margin-top: auto;
-  padding-top: 32px;
-  text-align: center;
+}
+
+/* ── Schermate a colonna singola: ingresso, lobby chiusa, messaggi ── */
+.narrow {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+}
+.closed {
+  max-width: 540px;
 }
 .back-link {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 4px;
+  gap: 6px;
   min-height: 44px;
   color: var(--ink-2);
+  font-weight: 500;
 }
 .centered {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 60dvh;
+  gap: 10px;
+  min-height: 70dvh;
   padding: 24px 20px;
 }
 .message {
   width: 100%;
-  max-width: 384px;
-  text-align: center;
+  max-width: 420px;
 }
 .message h1 {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   color: var(--ink);
   font-size: calc(20rem / 16);
 }
 
 /* ── Area dealer ── */
 .bar {
-  border-bottom: 1px solid var(--line);
   padding-top: env(safe-area-inset-top);
-  background: rgb(11 20 16 / 0.7);
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
 }
 .bar-inner,
 .shell-main {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1760px;
   margin: 0 auto;
-  padding-inline: max(16px, env(safe-area-inset-left));
+  padding-inline: max(24px, env(safe-area-inset-left));
 }
 .bar-inner {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 700 calc(18rem / 16) / 1 var(--font-display);
-}
-.area-tag {
-  color: var(--ink-3);
-  font-size: calc(14rem / 16);
-}
-.shell-main {
-  padding-block: 12px max(40px, env(safe-area-inset-bottom));
-}
-.page-head {
-  display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: 20px;
+  align-items: center;
+  gap: 6px 24px;
+  min-height: 68px;
+  padding-block: 10px;
+}
+.bar .back-link {
+  align-self: center;
 }
 .page-title {
+  flex: 1 1 14rem;
   min-width: 0;
 }
+.bar h1 {
+  font-size: calc(20rem / 16);
+  overflow-wrap: break-word;
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Dati brevi in fila, separati da un punto. Ogni voce ha il punto alla sua sinistra; la striscia dei primi 20px è
+   ritagliata, così il punto sparisce davanti alla prima voce di ogni riga, anche quando si va a capo */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -20px;
+  clip-path: inset(0 0 0 20px);
+  color: var(--ink-2);
+}
+.meta > span {
+  position: relative;
+  padding-left: 20px;
+}
+.meta > span::before {
+  content: '·';
+  position: absolute;
+  left: 8px;
+}
+.shell-main {
+  padding-block: 20px max(40px, env(safe-area-inset-bottom));
+}
 .gate {
-  max-width: 512px;
+  max-width: 540px;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.tiles-4 {
+/* Numeri della lobby: una striscia sola, divisa da linee sottili (sono gli spazi di 1px tra le caselle) */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
   margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--line);
+  background-clip: padding-box; /* la linea non si somma al bordo */
+  overflow: hidden;
+}
+.stack > .facts {
+  margin-bottom: 0;
+}
+.facts > * {
+  flex: 1 1 9rem;
+  min-width: 0;
+  padding: 12px var(--pad);
+  background: var(--raised);
+}
+.facts dt,
+.fact-hint {
+  color: var(--ink-2);
+  font-size: calc(14rem / 16);
+}
+.facts dd:not(.fact-hint) {
+  font-size: calc(20rem / 16);
+  font-weight: 600;
+  line-height: 1.4;
+}
+/* Accanto al titolo: il codice da copiare e lo stato della lobby */
+.lobby-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+/* Codice della lobby: si preme e si copia. L'area di tocco è di 44px anche dove la riga è più bassa */
+.code-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.code-btn::after {
+  content: '';
+  position: absolute;
+  inset: 50% -8px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.code-btn .icon:not(.win) {
+  color: var(--ink-3);
+}
+.code-huge.code-btn {
+  justify-content: center;
+  gap: 0.3em;
+  margin-right: 0;
+  letter-spacing: 0.12em;
+}
+.code-huge.code-btn::after {
+  content: none; /* è già alto più di 44px */
+}
+.code-huge .icon {
+  width: 0.55em;
+  height: 0.55em;
+}
+@media (hover: hover) {
+  .code-btn:hover .icon:not(.win) {
+    color: var(--ink);
+  }
 }
 .pane-tabs {
   margin-bottom: 16px;
@@ -166,10 +307,8 @@
 .new-lobby,
 .summary-grid {
   display: grid;
-  gap: 24px;
-}
-.summary-grid {
   align-items: start;
+  gap: 24px;
 }
 .new-lobby > *,
 .summary-grid > * {
@@ -177,13 +316,18 @@
 }
 .preset {
   display: inline-flex;
+  max-width: 100%;
+}
+.preset .btn:first-child {
+  flex-shrink: 1;
+  min-width: 0;
 }
 .preset-own .btn:first-child {
-  border-radius: 10px 0 0 10px;
+  border-radius: 8px 0 0 8px;
 }
 .preset-own .btn:last-child {
-  border-left: 0;
-  border-radius: 0 10px 10px 0;
+  margin-left: 2px;
+  border-radius: 0 8px 8px 0;
 }
 .from-sm {
   display: none;
@@ -200,289 +344,468 @@
     display: none;
   }
 }
-/* Telefono del dealer: intestazione compatta, così i comandi di gioco si vedono senza scorrere */
+/* Telefono del dealer: tutto più stretto, così i comandi di gioco si vedono senza scorrere */
 @media (max-width: 639.98px) {
-  .page-head {
-    gap: 8px;
-    margin-bottom: 12px;
+  .bar-inner,
+  .shell-main {
+    padding-inline: 16px;
+  }
+  .tabs button {
+    padding-inline: 8px;
+  }
+  /* Intestazione: freccia, titolo e aspetto su una riga; sotto al titolo i dati; poi i comandi a tutta larghezza */
+  .bar-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0;
+    min-height: 0;
+    padding-block: 6px 12px;
+  }
+  .bar .back-link {
+    justify-content: center;
+    width: 48px;
+    margin-left: -14px; /* la freccia, non il suo bordo invisibile, è in linea con il contenuto */
+  }
+  .bar .back-link span {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .bar .icon-btn {
+    margin-right: -12px;
+  }
+  .page-title {
+    display: contents;
+  }
+  .bar h1 {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  .bar .icon-btn {
+    grid-area: 1 / 3;
+  }
+  .page-title > :is(.meta, .lobby-info) {
+    grid-area: 2 / 2 / auto / -1;
   }
   .page-actions {
+    grid-column: 1 / -1;
     gap: 6px;
-    width: 100%;
+    margin: 12px 0 0 -10px;
   }
   .page-actions .btn {
-    min-width: 44px;
-    padding-inline: 11px;
-    white-space: nowrap;
+    min-height: 44px;
+    padding-inline: 10px;
   }
-  .page-actions .btn:not(.btn-ghost) {
-    font-size: calc(14rem / 16);
+  .page-actions .btn:not([aria-label]),
+  .fill > * {
+    flex: 1 1 auto;
+  }
+  .fill > .row > .btn,
+  .requests li > .row,
+  .requests li > .row > .btn {
+    flex: 1 1 auto;
   }
   .page-actions .btn:not(.btn-ghost) .icon {
     display: none;
+  }
+  .facts {
+    margin-bottom: 12px;
+  }
+  .facts > * {
+    flex-basis: 40%;
+    padding-block: 10px;
+  }
+  .facts dd:not(.fact-hint) {
+    font-size: calc(18rem / 16);
   }
   /* Totale e ultima azione passano sotto il nome (.narrow-only) */
   .hand-table :is(th, td):nth-child(n + 4) {
     display: none;
   }
   .hand-table :is(th, td):nth-child(3) {
-    padding-right: 16px;
-  }
-  .page-actions .btn-ghost + .btn:not(.btn-ghost) {
-    margin-left: auto;
-  }
-  .tiles-4 {
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .tiles-4 .tile {
-    padding: 8px 12px;
-  }
-  .tiles-4 .tile-value,
-  .tile-code {
-    font-size: calc(19rem / 16);
-  }
-}
-@media (min-width: 768px) {
-  .tiles {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .tiles-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .hands {
-    grid-template-columns: 1fr 1fr;
+    padding-right: var(--pad);
   }
 }
 @media (min-width: 1024px) {
-  .pane-tabs {
-    display: none;
-  }
   .dashboard {
-    grid-template-columns: minmax(0, 1fr) 400px;
-    grid-template-rows: auto 1fr;
-  }
-  .dashboard .pane.pane {
-    display: block;
-  }
-  .pane-game {
-    grid-row: span 2;
+    grid-template-columns: minmax(0, 1fr) clamp(370px, 33.5vw, 400px);
   }
   .new-lobby {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: 400px minmax(0, 1fr);
   }
   .summary-grid {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
+/* Schermi larghi: anche il registro ha la sua colonna */
+@media (min-width: 1700px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) 390px 390px;
+  }
+}
+
+/* ── Il tavolo, visto dal dealer: che cosa succede, quanto c'è in gioco, che cosa fare ── */
+.table {
+  padding: calc(var(--pad) + 2px) var(--pad);
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: -10px;
+}
+.steps li {
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+.steps li[aria-current] {
+  background: var(--ink);
+  color: var(--felt-deep);
+  font-weight: 600;
+}
+.hand-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px 48px;
+  margin-top: 28px;
+}
+.pot-block,
+.bet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.pot-block .amount {
+  margin-top: 6px;
+}
+.now {
+  display: flex;
+  flex: 1 1 min(100%, 18rem);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  min-height: 3.6rem; /* titolo su una o due righe: i pulsanti sotto non si spostano */
+}
+.now > div {
+  flex: 1 1 min(100%, 12rem);
+  min-width: 0;
+}
+.clock {
+  font-size: calc(32rem / 16);
+}
+.pots {
+  margin-top: 16px;
+}
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.corrections {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.card > .corrections {
+  justify-content: space-between;
+}
+.guide {
+  margin-top: 6px;
+}
+@media (max-width: 639.98px) {
+  .steps li {
+    padding: 4px 6px;
+    font-size: calc(14rem / 16);
+  }
+  .steps {
+    gap: 2px;
+    margin-left: -6px;
+  }
+  .table-actions > .btn {
+    flex: 1 1 auto;
+  }
+  .corrections {
+    justify-content: space-between;
+    width: 100%;
+    margin-left: 0;
+  }
+  .corrections .btn {
+    padding-inline: 0;
+  }
+  .card > .corrections {
+    padding-inline: 6px;
+  }
+  .corrections .icon {
+    display: none;
+  }
+  .hand-now {
+    margin-top: 16px;
+  }
+  .now > div {
+    flex-basis: 100%;
   }
 }
 
 /* Giocatori */
 .requests {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: rgb(242 181 68 / 0.08);
+  margin: 0 var(--pad) 12px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--raised-2);
 }
-.requests .overline {
+.requests .section {
   margin-bottom: 8px;
 }
-.player-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-}
-.player-open {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 44px;
-}
-.player-open .tiny,
-.player-open .right > * {
-  display: block;
-}
-/* Le misure in rem crescono con il testo: quando è grande i saldi vanno a capo invece di schiacciare il nome */
 .player-row,
 .player-open {
+  display: flex;
+  /* Le misure in rem crescono con il testo: quando è grande i saldi vanno a capo invece di schiacciare il nome */
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.player-row {
+  padding: 8px var(--pad);
 }
 .player-open {
-  flex-basis: 12rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 52px;
 }
 .player-open .grow {
   flex-basis: 5.5rem;
 }
-.player-open .medium {
+.player-open .small,
+.player-open .right > * {
+  display: block;
+}
+.player-open .grow .strong {
   min-width: 0;
   overflow-wrap: break-word;
 }
-.player-open .strong {
-  font-size: calc(16rem / 16);
+.player-open .right > .strong {
+  font-size: calc(17rem / 16);
+  line-height: 1.25;
 }
 .seat {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--raised-3);
-  color: var(--ink-2);
-  font-size: calc(13rem / 16);
-  font-weight: 600;
+  min-width: 30px;
+  color: var(--ink-3);
+  font-size: calc(15rem / 16);
 }
 .filters {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 var(--pad) 12px;
 }
 .ledger-list {
-  max-height: 560px;
-  padding-inline: 16px;
+  max-height: 620px;
+  padding-inline: var(--pad);
   overflow-y: auto;
 }
 
-/* Gioco */
-.hand-head {
-  align-items: flex-end;
-  padding: 16px;
-}
-.pots {
-  padding: 0 16px 12px;
-}
+/* Tabelle */
 .data thead th {
-  padding: 8px;
+  padding: 14px 10px 8px;
   color: var(--ink-2);
-  font-size: calc(12rem / 16);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: calc(14rem / 16);
   white-space: nowrap;
 }
 .data .right {
   text-align: right;
 }
 .data tbody :is(th, td) {
-  padding: 10px 8px;
+  padding: 11px 10px;
   border-top: 1px solid var(--line);
 }
 .data tbody th {
-  font-weight: 400;
+  font-weight: 500;
 }
 .data :is(th, td):first-child {
-  padding-left: 16px;
+  padding-left: var(--pad);
 }
 .data :is(th, td):last-child {
-  padding-right: 16px;
+  padding-right: var(--pad);
 }
 .wide {
   min-width: 760px;
+}
+/* Telefono: posizione, nome, finale e risultato si vedono senza scorrere */
+@media (max-width: 639.98px) {
+  .wide {
+    min-width: max-content;
+  }
+  .wide :is(th, td) {
+    padding-inline: 6px;
+  }
+  .wide tbody th {
+    max-width: 8.5rem;
+    overflow-wrap: break-word;
+  }
 }
 @media (min-width: 640px) {
   .hand-table {
     min-width: 520px;
   }
 }
-.hand-table thead {
-  background: rgb(0 0 0 / 0.2);
+.hand-card {
+  overflow: hidden;
 }
+/* Di chi è il turno: fondo, barra laterale e la parola scritta */
 .on-turn {
-  background: rgb(0 0 0 / 0.3);
-  box-shadow: inset 4px 0 0 var(--brass);
+  --ink-3: var(--ink-2); /* fondo più chiaro: i testi attenuati salgono di un gradino */
+  background: var(--raised-3);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .log {
   max-height: 256px;
   padding-bottom: 8px;
   overflow-y: auto;
-  font-size: calc(14rem / 16);
 }
 .log li {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 0;
+  padding: 5px 0;
 }
 .ante {
   font-size: calc(15rem / 16);
   font-weight: 500;
 }
+
+/* Blackjack: una casella per giocatore */
 .hands {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: 12px;
 }
 .bj-box {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: 12px;
+}
+.bj-box.waiting {
+  color: var(--ink-3);
 }
 .bj-hand {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 .bj-hand + .bj-hand {
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+.bet {
+  gap: 4px 10px;
+  min-height: 40px;
 }
 /* Esiti: pulsanti larghi uguali, comodi da premere in fretta */
 .outcomes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
 .outcomes .choice {
+  flex: 1 1 76px;
+  position: relative;
   justify-content: center;
   padding: 0 6px;
+}
+/* Il quarto esito (Blackjack) sta sotto, largo quanto la riga: gli altri tre restano sempre al loro posto */
+.outcomes .choice:nth-child(4):last-child {
+  flex-basis: 100%;
+}
+/* La spunta sta nell'angolo: la parola resta al centro e non si sposta */
+.outcomes .choice .icon {
+  position: absolute;
+  top: 3px;
+  right: 3px;
 }
 
 /* ── Giocatore ── */
 .player {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: 512px;
   min-height: 100dvh;
-  margin: 0 auto;
 }
+/* Il saldo sta nella barra in alto: si legge da ogni sezione, anche scorrendo */
 .player-bar {
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 8px 10px 16px;
+  padding: calc(10px + env(safe-area-inset-top)) 20px 14px;
   border-bottom: 1px solid var(--line);
+  background: var(--raised);
 }
-.offline-banner + .player-bar {
-  top: 0;
+.player-bar > *,
+.player-main {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
 }
-.table-name {
-  color: var(--ink-2);
-  font: 400 calc(13rem / 16) / 1.4 var(--font);
+.player-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 32px;
+}
+.player-top > :first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.player-top h1 {
+  font-size: calc(17rem / 16);
   letter-spacing: 0;
 }
-.player-state {
+.balance {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-top: 6px;
+}
+.balance dl {
+  display: flex;
+  gap: 20px;
+}
+.balance dt,
+.balance .label {
+  color: var(--ink-2);
+  font-size: calc(14rem / 16);
+}
+.balance dd {
+  font-size: calc(18rem / 16);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.balance .amount {
+  font-size: calc(38rem / 16);
 }
 .player-main {
   flex: 1;
-  padding: 16px 16px calc(84px + env(safe-area-inset-bottom));
-}
-.balances .strong {
-  font-size: calc(22rem / 16);
+  padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
 }
 .tab-bar {
   position: fixed;
   inset: auto 0 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 128px));
+  grid-template-columns: repeat(4, minmax(0, 130px));
   justify-content: center;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0 8px max(6px, env(safe-area-inset-bottom));
+  background: var(--raised);
   border-top: 1px solid var(--line);
 }
 .tab-bar button {
@@ -491,85 +814,486 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 56px;
+  min-height: 54px;
   color: var(--ink-2);
-  font-size: calc(12rem / 16);
+  font-size: calc(13rem / 16);
   font-weight: 500;
 }
 .tab-bar button[aria-current] {
-  color: var(--brass);
+  box-shadow: inset 0 2px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.tab-bar button:focus-visible {
+  outline-offset: -3px;
 }
 .seats {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  margin-inline: calc(-1 * var(--pad));
 }
 .seats li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgb(0 0 0 / 0.2);
+  padding: 10px var(--pad);
 }
 .seats .on-turn {
-  background: rgb(0 0 0 / 0.35);
-  box-shadow: 0 0 0 2px var(--brass);
+  font-weight: 600;
 }
 .seat-name {
   flex: 1 1 5.5rem;
   min-width: 0;
   overflow-wrap: break-word;
 }
+.seat-name .position {
+  display: inline-grid;
+}
+.seat-name :is(.position, .badge) {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.hand-table .dot {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: 0.06em;
+}
 .seat-amounts {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   margin-left: auto;
 }
-.seat-stack {
-  min-width: 56px;
-  font-size: calc(14rem / 16);
-  text-align: right;
-}
+.seat-stack,
 .seat-bet {
-  min-width: 48px;
+  min-width: 3.4rem;
   text-align: right;
 }
 .action-bar {
   position: sticky;
-  bottom: calc(68px + env(safe-area-inset-bottom));
+  bottom: calc(76px + env(safe-area-inset-bottom));
   z-index: 10;
 }
-.my-turn {
-  border-color: rgb(217 180 90 / 0.6);
-  animation: pulse-soft 1.6s ease-in-out infinite;
+.action-bar .card {
+  box-shadow: var(--shadow);
 }
-.action-bar .btn,
-.grid-4 .btn {
+.my-turn.my-turn {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow);
+}
+.turn-title {
+  font-size: calc(18rem / 16);
+  font-weight: 600;
+}
+/* Scelte del Blackjack a coppie: se ne resta una da sola occupa tutta la riga */
+.moves > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* Il tempo del turno si accorcia da destra a sinistra (l'animazione parte in player/poker.js) */
+.timer {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--raised-3);
+  overflow: hidden;
+}
+.timer span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transform-origin: left;
+}
+.action-bar .btn {
   padding-inline: 6px;
 }
-.bet-chips {
+/* Testo di una richiesta: se accanto ai pulsanti non ha abbastanza spazio, i pulsanti vanno sotto */
+.request-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* Finestra "Rilancia". Le misure in rem si riferiscono alla sua larghezza: con il testo grande le scorciatoie
+   passano da quattro colonne a due, poi a una */
+.raise {
+  container-type: inline-size;
+}
+.raise > .field {
+  align-items: center;
+  text-align: center;
+}
+.raise-amount {
+  max-width: 17rem;
+  min-height: 64px;
+  text-align: center;
+}
+.raise > .field + p {
+  text-align: center;
+}
+.raise-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.raise-presets .btn {
+  padding-inline: 2px;
+}
+@container (max-width: 19rem) {
+  .raise-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 9rem) {
+  .raise-presets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* La puntata si compone come al tavolo: la pila cresce, l'importo resta fermo accanto */
+.bet-spot {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 14px;
+}
+.bet-circle {
+  display: flex;
+  align-items: flex-end;
   justify-content: center;
-  gap: 8px;
-  margin: 16px 0;
+  flex-shrink: 0;
+  width: 104px;
+  height: 104px;
+  padding-bottom: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+}
+.bet-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 10px 4px;
+  margin: 20px 0;
 }
 .bet-confirm {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 8px;
+  gap: 10px;
+}
+
+/* Telefono del giocatore: con le barre del browser aperte restano circa 660px. Saldo più basso e conferma sempre in vista */
+@media (max-width: 639.98px) {
+  .player-bar {
+    padding-block: calc(8px + env(safe-area-inset-top)) 10px;
+  }
+  .player-top {
+    min-height: 0;
+  }
+  .player-top > :first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .balance {
+    margin-top: 4px;
+  }
+  .balance .amount {
+    font-size: calc(32rem / 16);
+  }
+  .seats li {
+    padding-block: 7px;
+  }
+  .bet-chips {
+    margin-bottom: 8px;
+  }
+  .bet-confirm {
+    position: sticky;
+    bottom: calc(55px + max(6px, env(safe-area-inset-bottom))); /* appoggiata alla barra delle sezioni */
+    z-index: 10;
+    margin-inline: calc(-1 * var(--pad));
+    padding: 12px var(--pad);
+    border-top: 1px solid var(--line);
+    background: var(--felt); /* le fiches ci scorrono sotto */
+  }
+  .bet-confirm + .mt {
+    margin-top: 0;
+  }
 }
 
 /* Poco spazio in altezza (telefono di traverso, zoom al 400%): le barre fisse coprirebbero il tavolo */
-@media (max-height: 480px) {
+@media (max-height: 30em) {
   .player-bar,
   .action-bar,
+  .bet-confirm,
   .tab-bar {
     position: static;
   }
   .player-main {
     padding-bottom: 16px;
+  }
+}
+
+/* ── PC e tablet orizzontale ──
+   La finestra è larga ma bassa: i comandi della mano devono stare nella prima schermata. Che cosa cambia posto lo decide
+   isPc() in js/dom.js, con la stessa soglia. */
+@media (min-width: 1024px) {
+  .page-title {
+    flex-basis: 11rem; /* a 1024px titolo e comandi stanno ancora su una riga */
+  }
+  .page-actions .btn-ghost {
+    padding-inline: 12px;
+  }
+  .pane-tabs {
+    margin-bottom: 12px;
+  }
+  .pane-ledger .ledger-list {
+    max-height: max(20rem, calc(100dvh - 18.25rem));
+  }
+  .pane-game {
+    container-type: inline-size;
+  }
+
+  /* Riquadro del tavolo */
+  .hand-now {
+    margin-top: 20px;
+  }
+  .assign {
+    /* Campi e scelte qui stanno sul panno: i loro fondi sono quelli del tavolo anche in Luce */
+    --base: var(--felt-deep);
+    --raised: var(--felt-deep);
+    --raised-2: rgb(0 0 0 / 0.28);
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .assign > .group {
+    display: block;
+    margin: 0;
+  }
+  /* Una riga per piatto: nome e importo a sinistra, chi lo contende a destra */
+  .assign legend {
+    float: left;
+    width: 13rem;
+    margin: 0;
+    padding-block: 10px;
+    font-size: calc(16rem / 16);
+  }
+  .assign .segmented {
+    max-width: 20rem;
+  }
+  .assign .group > * + :not(legend, .row:first-of-type) {
+    margin-top: 10px;
+  }
+  /* Più posto al nome: accanto ci sono saldi anche a sei cifre */
+  .player-row,
+  .player-open {
+    column-gap: 8px;
+  }
+  .player-open .seat {
+    min-width: 1.25rem;
+  }
+  .side .card-head {
+    flex-wrap: wrap; /* testo ingrandito: il pulsante scende sotto il titolo */
+  }
+
+  /* Torneo: livello, tempo, rebuy e classifica su una riga */
+  .tournament {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 24px;
+    padding-block: 10px;
+  }
+  .tournament > .row {
+    flex: 1 1 24rem;
+    align-items: center;
+  }
+  .tournament > details[open] {
+    flex-basis: 100%;
+  }
+
+  /* Blackjack: a sinistra che cosa fare, a destra i pulsanti; in alto le correzioni */
+  .bj-table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 24px;
+  }
+  .bj-table > [aria-live] {
+    grid-row: 1 / span 2;
+  }
+  .bj-table > .table-actions {
+    grid-area: 2 / 2;
+    align-self: end;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+  .bj-table > .corrections {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+    margin: -8px -18px 0 0; /* il testo dei pulsanti è in linea con il bordo, non il loro margine invisibile */
+  }
+  @container (max-width: 33rem) {
+    /* Testo ingrandito: accanto al titolo non c'è posto, le correzioni vanno in fondo */
+    .bj-table > .corrections {
+      grid-area: 3 / 1 / auto / -1;
+      justify-content: flex-start;
+      margin: 0 0 0 -18px;
+    }
+  }
+  .hands {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  }
+  .bj-box {
+    gap: 6px;
+    padding: 12px 14px;
+  }
+  .bj-hand {
+    gap: 6px;
+  }
+  .bj-hand + .bj-hand {
+    padding-top: 10px;
+  }
+  .bj-hand .bet {
+    min-height: 36px;
+  }
+  .bj-hand > .outcomes {
+    margin-top: 0;
+  }
+  /* Quattro posti fissi: se il Blackjack non è possibile il suo resta vuoto e gli altri non si spostano */
+  .outcomes:has(:nth-child(3)) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .outcomes .choice {
+    padding: 0 2px;
+  }
+  /* Pulsanti stretti: la spunta sta a cavallo dell'angolo, fuori dalla parola */
+  .outcomes .choice .icon {
+    top: -7px;
+    right: -5px;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--base);
+  }
+
+  /* In attesa dei giocatori: si legge da lontano */
+  .entrance {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    align-content: center;
+    gap: 24px 6cqi;
+    padding: 28px 4.5cqi;
+  }
+  .entrance .qr {
+    width: 35cqi;
+  }
+  /* Più il codice è lungo, più è piccolo: resta sempre su una riga */
+  .entrance .code-huge {
+    margin-top: 6px;
+    font-size: calc(48cqi / var(--letters));
+  }
+  .entrance .warn {
+    margin-top: 8px;
+  }
+  .entrance .table-actions + .warn {
+    margin-top: 12px;
+  }
+
+  /* Crea lobby: il pulsante resta in fondo alla finestra mentre si scelgono le regole */
+  .create-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding: 12px 0;
+    background: var(--base);
+  }
+
+  /* Home: il tavolo propone di aprirne uno, e resta fermo se le lobby da gestire sono tante */
+  .hero .btn {
+    margin-top: 28px;
+  }
+  .hero h1 {
+    font-size: clamp(60rem / 16, 6vw, 112rem / 16);
+  }
+  .hero p {
+    font-size: clamp(1rem, 1.3vw, 1.5rem);
+  }
+  .hero-chips .tower {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 180px;
+  }
+  .lobby-list {
+    max-height: 17rem; /* taglia una riga a metà: si capisce che l'elenco continua */
+    overflow-y: auto;
+  }
+}
+@media (min-width: 1024px) and (min-height: 30em) {
+  .bar,
+  .hero {
+    position: sticky;
+    top: 0;
+  }
+  .bar {
+    z-index: 20;
+  }
+  .hero {
+    height: 100dvh;
+  }
+}
+/* Finestra bassa (portatili, browser non a schermo intero): meno aria, stessi comandi */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .bar-inner {
+    min-height: 60px;
+    padding-block: 6px;
+  }
+  .shell-main {
+    padding-top: 14px;
+  }
+  .dashboard .pane-game .stack {
+    gap: 12px;
+  }
+  .table:not(.entrance) {
+    padding-block: 16px;
+  }
+  .hand-now {
+    margin-top: 12px;
+  }
+  .table-actions {
+    margin-top: 14px;
+  }
+  .hand-table thead th {
+    padding-block: 8px 6px;
+  }
+  .hand-table tbody :is(th, td) {
+    padding-block: 6px;
+  }
+}
+@media (min-width: 1700px) and (min-height: 900px) {
+  .hands {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+  /* Schermo intero: un cartello da leggere dal tavolo, tutto al centro */
+  .entrance {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: calc(100dvh - 9rem);
+    text-align: center;
+  }
+  .entrance .qr {
+    justify-self: center;
+    width: min(46cqi, 40dvh);
+  }
+  .entrance .phase {
+    font-size: calc(32rem / 16);
+  }
+  .entrance .phase + p {
+    font-size: calc(20rem / 16);
+  }
+  .entrance .code-huge {
+    font-size: calc(0.5rem + 68cqi / var(--letters));
+  }
+  .entrance .table-actions {
+    justify-content: center;
   }
 }

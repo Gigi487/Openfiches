@@ -1,4 +1,4 @@
-// Icone a tratto uniforme (1.75), dimensionate sul testo adiacente. Sempre accompagnate da un'etichetta testuale
+// Icone a tratto uniforme (2), dimensionate sul testo adiacente. Sempre accompagnate da un'etichetta testuale
 // oppure da aria-label sul pulsante che le contiene.
 import { h } from './dom.js';
 
@@ -25,6 +25,9 @@ const SHAPES = {
   ],
   history: ['M3.5 12a8.5 8.5 0 1 0 2.5-6', 'M3.5 4v4h4M12 7.5V12l3 2'],
   info: [['circle', { cx: 12, cy: 12, r: 8.5 }], 'M12 11v5M12 8h.01'],
+  alert: [['circle', { cx: 12, cy: 12, r: 8.5 }], 'M12 7.5v5M12 16h.01'],
+  sun: [['circle', { cx: 12, cy: 12, r: 4 }], 'M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1'],
+  moon: ['M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z'],
   chevron: ['m9 6 6 6-6 6'],
   back: ['m15 6-6 6 6 6'],
   lock: [['rect', { x: 5, y: 10.5, width: 14, height: 10, rx: 2 }], 'M8 10.5V8a4 4 0 0 1 8 0v2.5'],
@@ -36,9 +39,11 @@ const SHAPES = {
     'M8 4.5h8v5a4 4 0 0 1-8 0z',
     'M8 6.5H5a3 3 0 0 0 3 4M16 6.5h3a3 3 0 0 1-3 4M12 13.5v3M8.5 20h7M9.5 20l.5-3.5h4l.5 3.5',
   ],
+  // Due cursori: un ingranaggio, così piccolo, si confonde con il sole dell'aspetto
   settings: [
-    ['circle', { cx: 12, cy: 12, r: 3 }],
-    'M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6',
+    ['circle', { cx: 15.5, cy: 7.5, r: 2.5 }],
+    ['circle', { cx: 8.5, cy: 16.5, r: 2.5 }],
+    'M3.5 7.5H13M18 7.5h2.5M3.5 16.5H6M11 16.5h9.5',
   ],
   download: ['M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14'],
   shield: ['M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6z', 'm9 12 2 2 4-4'],

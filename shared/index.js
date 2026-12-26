@@ -70,8 +70,8 @@ export const BJ_PHASE_LABELS = {
   INSURANCE_ASK: 'Puntate chiuse',
   INSURANCE: 'Assicurazione',
   DEALER_CHECK: 'Il banco controlla le carte',
-  PLAYING: 'Tocca ai giocatori',
-  SETTLEMENT: 'Tocca al banco',
+  PLAYING: 'Si gioca',
+  SETTLEMENT: 'Si gioca',
   COMPLETE: 'Mano pagata',
 };
 
@@ -141,7 +141,7 @@ export const DEFAULT_BLACKJACK = {
   decks: 6,
   maxPlayers: 7,
   minBet: 10,
-  maxBet: 500,
+  maxBet: 5000,
   blackjackPayout: '3:2',
   dealerSoft17: 'STAND',
   doubleRule: 'ANY',

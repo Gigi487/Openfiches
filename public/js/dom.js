@@ -29,7 +29,7 @@ function flatten(children, prefix, out) {
 let mounted = [];
 
 function setProp(el, name, value, old) {
-  if (name === 'key' || name === 'onmount' || name === 'onremove') return;
+  if (name === 'key' || name === 'onmount' || name === 'onremove' || name === 'leave') return;
   // Il valore restituito va ignorato: per il DOM un gestore che restituisce false annulla l'azione (es. l'invio di un modulo)
   if (name.startsWith('on')) el[name] = value ? (e) => void value(e) : null;
   else if (name === 'style') {
@@ -84,12 +84,25 @@ function create(v, ns) {
   return node;
 }
 
+/** Toglie un elemento. Con la proprietà `leave` (millisecondi) resta il tempo della sua animazione di uscita, fuori gioco. */
 function remove(node) {
+  const leave = node.$props?.leave;
   if (node.nodeType === 1) {
     for (const el of node.querySelectorAll('*')) el.$props?.onremove?.(el);
     node.$props?.onremove?.(node);
   }
-  node.remove();
+  if (!leave) return node.remove();
+  node.$id = undefined; // patch() non lo riconosce più: se la finestra si riapre ne nasce una nuova
+  node.$leaving = true;
+  node.inert = true;
+  for (const el of node.querySelectorAll('[id]')) el.removeAttribute('id');
+  setTimeout(() => node.remove(), leave);
+}
+
+/** Il prossimo elemento, saltando quelli che stanno uscendo. */
+function settled(node) {
+  while (node?.$leaving) node = node.nextSibling;
+  return node;
 }
 
 export function patch(parent, children, ns) {
@@ -103,7 +116,7 @@ export function patch(parent, children, ns) {
     return old;
   });
   for (const n of byId.values()) remove(n);
-  let cursor = parent.firstChild;
+  let cursor = settled(parent.firstChild);
   next.forEach((v, i) => {
     let node = nodes[i];
     if (node) update(node, v, ns);
@@ -112,7 +125,7 @@ export function patch(parent, children, ns) {
       node.$id = v.id;
       node.$tag = v.tag;
     }
-    if (node === cursor) cursor = cursor.nextSibling;
+    if (node === cursor) cursor = settled(cursor.nextSibling);
     else parent.insertBefore(node, cursor);
   });
 }
@@ -150,6 +163,21 @@ export function refreshIn(ms) {
     refresh();
   }, ms);
 }
+
+const rules = new Map();
+/** Vero se la finestra rispetta la regola CSS. Quando la risposta cambia, la pagina si ridisegna da sola. */
+function media(rule) {
+  if (!rules.has(rule)) {
+    rules.set(rule, matchMedia(rule));
+    rules.get(rule).addEventListener('change', refresh);
+  }
+  return rules.get(rule).matches;
+}
+// Solo per ciò che su PC sta in un altro posto della pagina: misure e spazi si cambiano nel CSS, con le stesse soglie
+/** PC o tablet orizzontale: il gioco a sinistra, giocatori e movimenti a destra. */
+export const isPc = () => media('(min-width: 1024px)');
+/** Schermo largo: anche i movimenti hanno la loro colonna. */
+export const isWidePc = () => media('(min-width: 1700px)');
 
 /** Esegue `fn` quando cambia uno dei valori osservati (es. ricaricare un elenco dopo un nuovo movimento). */
 export function watcher() {

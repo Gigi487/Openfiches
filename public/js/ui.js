@@ -1,8 +1,8 @@
 // Componenti di base. Dimensioni minime dei controlli: 44px (36px solo nelle tabelle dense del dealer).
 import { announce } from './accessibility.js';
 import { ApiError } from './api.js';
-import { cx, h, refresh } from './dom.js';
-import { haptic } from './format.js';
+import { cx, h, patch, refresh } from './dom.js';
+import { copyText, haptic } from './format.js';
 import { icon } from './icons.js';
 
 let nextId = 1;
@@ -21,18 +21,18 @@ export function toast(title, { message, tone = 'neutral' } = {}) {
   announce(message ? `${title.replace(/[.!?]$/, '')}. ${message}` : title, problem);
   const el = document.createElement('div');
   el.className = `toast toast-${tone}`;
-  const strong = document.createElement('p');
-  strong.className = 'strong';
-  strong.textContent = title;
-  el.append(strong);
-  if (message) {
-    const p = document.createElement('p');
-    p.textContent = message;
-    el.append(p);
-  }
+  // Il simbolo dice com'è andata anche a chi non distingue i colori
+  patch(el, [
+    icon({ positive: 'check', negative: 'alert', warning: 'alert' }[tone] ?? 'info', 22),
+    h('div', null, h('p', { class: 'strong' }, title), message ? h('p', null, message) : null),
+  ]);
   const close = () => {
-    el.remove();
-    if (!box.childElementCount && box.matches(':popover-open')) box.hidePopover();
+    if (el.classList.contains('leaving')) return;
+    el.classList.add('leaving');
+    setTimeout(() => {
+      el.remove();
+      if (!box.childElementCount && box.matches(':popover-open')) box.hidePopover();
+    }, 180);
   };
   el.onclick = close;
   box.append(el);
@@ -41,7 +41,10 @@ export function toast(title, { message, tone = 'neutral' } = {}) {
   // Riaprendolo sale sopra le eventuali finestre modali
   if (box.matches(':popover-open')) box.hidePopover();
   box.showPopover();
-  setTimeout(close, problem ? 9000 : message ? 6000 : 4500);
+  // Se la scheda è nascosta il conto parte al ritorno: la notifica non va persa
+  const count = () => setTimeout(close, problem ? 9000 : message ? 6000 : 4500);
+  if (document.hidden) document.addEventListener('visibilitychange', count, { once: true });
+  else count();
 }
 
 // Con la tastiera le notifiche si chiudono con Esc (se è aperta una finestra, Esc chiude quella)
@@ -54,6 +57,41 @@ export function showError(e) {
   if (!(e instanceof ApiError)) console.error(e);
   toast(e?.message || 'Errore imprevisto', { tone: 'negative' });
 }
+
+const copyFailed = () => toast('Copia non riuscita: selezionalo a mano', { tone: 'warning' });
+
+/** Copia un testo negli appunti e lo conferma con una notifica. */
+export const copy = async (text, done) =>
+  (await copyText(text)) ? toast(done, { tone: 'positive' }) : copyFailed();
+
+let justCopied = null; // il codice appena copiato: per due secondi mostra la spunta
+let backToCopy;
+
+/** Il codice di una lobby: premendolo si copia. La conferma è sul posto: un riquadro coprirebbe i comandi accanto. */
+export const copyCode = (code, props) =>
+  h(
+    'button',
+    {
+      type: 'button',
+      title: 'Copia il codice',
+      'aria-label': `Copia il codice ${code}`,
+      ...props,
+      class: cx('num code-btn', props?.class),
+      onclick: async () => {
+        if (!(await copyText(code))) return copyFailed();
+        announce('Codice copiato');
+        justCopied = code;
+        refresh();
+        clearTimeout(backToCopy);
+        backToCopy = setTimeout(() => {
+          justCopied = null;
+          refresh();
+        }, 2000);
+      },
+    },
+    code,
+    justCopied === code ? icon('check', 18, 'win') : icon('copy', 18),
+  );
 
 /**
  * Esegue un'azione verso il server, una sola per volta: il pulsante si blocca finché la risposta non arriva
@@ -114,20 +152,35 @@ export function button(props, ...children) {
 
 export const card = (className, ...children) => h('section', { class: cx('card', className) }, children);
 
-/** tone: neutral | positive | negative | warning | info | brass */
+/** tone: neutral | positive | negative | warning | info | accent */
 export const badge = (tone, ...children) => h('span', { class: `badge badge-${tone}` }, children);
 
 export const statusTone = (s) =>
   ({ RUNNING: 'positive', PAUSED: 'warning', WAITING: 'info' })[s] ?? 'neutral';
 
-export const tile = (label, value, hint) =>
+/** Un dato della lobby in una riga di dati: nome, valore e una precisazione. Va dentro <dl class="facts">. */
+export const fact = (label, value, hint) =>
   h(
     'div',
-    { class: 'card tile' },
-    h('p', { class: 'small muted' }, label),
-    h('p', { class: 'num tile-value' }, value),
-    hint ? h('p', { class: 'tiny faint' }, hint) : null,
+    null,
+    h('dt', null, label),
+    h('dd', { class: 'num' }, value),
+    hint ? h('dd', { class: 'fact-hint' }, hint) : null,
   );
+
+/** Aspetto dell'interfaccia: vedi js/theme.js */
+export const themeChoice = () =>
+  segmented({
+    label: 'Aspetto',
+    small: true,
+    value: window.theme.choice,
+    onChange: (v) => window.theme.set(v),
+    options: [
+      ['auto', 'Automatico'],
+      ['sera', 'Scuro'],
+      ['luce', 'Chiaro'],
+    ],
+  });
 
 /** Etichetta piccola sopra un valore. */
 export const stat = (label, value, tone) =>
@@ -138,8 +191,7 @@ export const stat = (label, value, tone) =>
     h('p', { class: cx('num strong', tone) }, value),
   );
 
-export const empty = (title, text) =>
-  h('div', { class: 'empty' }, h('p', { class: 'strong' }, title), h('p', { class: 'muted' }, text));
+export const empty = (title) => h('p', { class: 'empty muted' }, title);
 
 /** Riga nome–valore di un elenco <dl> */
 export const pair = (k, v) => h('div', { class: 'pair' }, h('dt', null, k), h('dd', { class: 'num' }, v));
@@ -234,16 +286,11 @@ export function numberInput({ value, onChange, min, max, class: extra, ...rest }
   });
 }
 
-export function toggle({ id, label, description, checked, onChange, disabled }) {
+export function toggle({ id, label, checked, onChange, disabled }) {
   return h(
     'div',
     { class: 'toggle' },
-    h(
-      'label',
-      { for: id },
-      h('span', null, label),
-      description ? h('span', { class: 'small faint' }, description) : null,
-    ),
+    h('label', { for: id }, label),
     h(
       'button',
       {
@@ -282,7 +329,7 @@ export function segmented({ label, value, onChange, options, small }) {
   const entry = (options.find((o) => o[0] === value && !o[2]) ?? options.find((o) => !o[2]))?.[0];
   return h(
     'div',
-    { role: 'radiogroup', 'aria-label': label, class: cx('segmented', small && 'segmented-sm'), onkeydown },
+    { role: 'radiogroup', 'aria-label': label, class: cx('segmented', small && 'segmented-sm', options.length === 4 && 'segmented-4'), onkeydown },
     options.map(([v, text, disabled]) =>
       h(
         'button',
@@ -318,6 +365,7 @@ export function sheet({ title, onClose, footer, wide, describedby }, ...children
     'dialog',
     {
       class: cx('sheet', wide && 'sheet-wide'),
+      leave: 180, // durata dell'uscita, come in components.css
       role: describedby ? 'alertdialog' : null,
       'aria-label': title,
       'aria-describedby': describedby,
@@ -329,7 +377,7 @@ export function sheet({ title, onClose, footer, wide, describedby }, ...children
         e.preventDefault();
         close();
       },
-      onclose: (e) => e.target === e.currentTarget && e.target.isConnected && close(),
+      onclose: (e) => e.target === e.currentTarget && e.target.isConnected && !e.target.$leaving && close(),
       // Fuori dalla finestra: solo se la pressione è iniziata lì (non trascinando una selezione di testo)
       onpointerdown: (e) => (pressed = e.target),
       onclick: (e) => e.target === e.currentTarget && pressed === e.target && close(),
@@ -416,15 +464,13 @@ export function createConfirm() {
           c.requireReason
             ? field(
                 {
-                  label: 'Motivo (obbligatorio, resta nello storico)',
+                  label: 'Motivo (almeno 3 caratteri)',
                   for: id,
-                  hint: 'Almeno 3 caratteri: poi si può confermare.',
                 },
                 input({
                   id,
                   value: reason,
                   onInput: (v) => (reason = v),
-                  placeholder: 'Es. importo inserito per errore',
                   maxlength: 300,
                   autofocus: true,
                 }),
@@ -438,15 +484,15 @@ export function createConfirm() {
 
 // ───────────────────────────── Stato connessione e schede ─────────────────────────────
 
-const CONN = { online: 'In linea', connecting: 'Connessione…', offline: 'Non connesso: riprovo' };
+const CONN = { online: 'In linea', connecting: 'Connessione…', offline: 'Non connesso' };
 
-// I cambi di connessione vengono letti ad alta voce da realtime.js
+// Finché tutto va bene basta il punto verde. I cambi di connessione vengono letti ad alta voce da realtime.js
 export const connectionDot = (state) =>
   h(
     'span',
     { class: 'conn small muted' },
     h('span', { class: `dot dot-${state}`, 'aria-hidden': 'true' }),
-    CONN[state],
+    h('span', { class: state === 'online' ? 'sr-only' : null }, CONN[state]),
   );
 
 export const offlineBanner = (state) =>
@@ -454,7 +500,7 @@ export const offlineBanner = (state) =>
     ? h(
         'div',
         { class: 'offline-banner' },
-        'Connessione persa. Il saldo mostrato potrebbe non essere aggiornato: mi ricollego da solo.',
+        'Connessione persa: il saldo potrebbe non essere aggiornato.',
       )
     : null;
 

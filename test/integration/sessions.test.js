@@ -126,15 +126,46 @@ describe('riconnessione e dispositivi', () => {
     expectError(await p.agent.get('/api/play/state'), 'UNAUTHENTICATED');
   });
 
-  it('chi è uscito rientra con lo stesso nome e ritrova il saldo, senza duplicazioni', async () => {
+  it('il nome di chi è uscito non basta per prenderne il posto: chi rientra vede e fa qualcosa solo dopo il sì del dealer', async () => {
+    // Vale allo stesso modo nelle lobby aperte e in quelle con approvazione
+    for (const options of [{}, { requireApproval: true }]) {
+      const { id, code } = await createSession(dealer, 'POKER', {}, options);
+      const p = await join(code, 'Anna');
+      if (options.requireApproval)
+        ok(await dealer.post(`/api/sessions/${id}/participants/${p.participantId}/approve`));
+      await credit(dealer, id, p.participantId, 250);
+      ok(await p.agent.post('/api/play/leave'));
+
+      const stranger = await join(code, ' ANNA ');
+      expect(stranger.deviceStatus).toBe('PENDING');
+      expect(stranger.participantStatus).toBe('LEFT');
+      const state = ok(await stranger.agent.get('/api/play/state'));
+      expect(Object.keys(state).sort()).toEqual(['nickname', 'pending', 'sessionStatus', 'tableName']);
+      for (const path of ['history', 'results', 'summary'])
+        expectError(await stranger.agent.get(`/api/play/${path}`), 'FORBIDDEN');
+      expectError(await stranger.agent.post('/api/play/sit-out').send({ value: true }), 'FORBIDDEN');
+
+      // Il dealer rifiuta: lo sconosciuto resta fuori, il posto e il saldo restano di Anna
+      const [request] = (await dealerView(dealer, id)).pendingDevices;
+      ok(await dealer.post(`/api/sessions/${id}/devices/${request.authSessionId}/reject`));
+      expectError(await stranger.agent.get('/api/play/state'), 'UNAUTHENTICATED');
+      const v = await dealerView(dealer, id);
+      expect(v.participants[0]).toMatchObject({ status: 'LEFT', balances: { total: 250 } });
+      expect(v.pendingDevices).toHaveLength(0);
+    }
+  });
+
+  it('chi è uscito rientra con il sì del dealer e ritrova il saldo, senza duplicazioni', async () => {
     const { id, code } = await createSession(dealer, 'POKER');
     const p = await join(code, 'Anna');
     await credit(dealer, id, p.participantId, 250);
     ok(await p.agent.post('/api/play/leave'));
     const back = await join(code, 'Anna');
     expect(back.participantId).toBe(p.participantId);
-    expect(back.participantStatus).toBe('ACTIVE');
-    expect(back.deviceStatus).toBe('ACTIVE');
+    const [request] = (await dealerView(dealer, id)).pendingDevices;
+    ok(await dealer.post(`/api/sessions/${id}/devices/${request.authSessionId}/approve`));
+    const state = ok(await back.agent.get('/api/play/state'));
+    expect(state.me).toMatchObject({ status: 'ACTIVE', balances: { total: 250 } });
     expect((await balances(dealer, id))[p.participantId].total).toBe(250);
     expect(await db.participants.count({ sessionId: id })).toBe(1);
   });

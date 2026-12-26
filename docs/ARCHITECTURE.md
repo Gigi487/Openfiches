@@ -206,10 +206,10 @@ Nome, nome del dealer e accesso si cambiano in qualunque stato attivo; in `CLOSE
 | `INSURANCE_ASK` | il dealer risponde a «Offri assicurazione?» |
 | `INSURANCE` | ogni giocatore sceglie se assicurarsi |
 | `DEALER_CHECK` | il dealer dice se ha Blackjack |
-| `PLAYING` | si servono le carte. Chi vuole raddoppia, divide o si arrende dal telefono, senza un ordine imposto; il dealer può già pagare i Blackjack e incassare chi sballa, poi preme «Tocca al banco». La fase si salta se le regole non prevedono nessuna di queste scelte |
-| `SETTLEMENT` | il dealer segna gli esiti che mancano |
+| `PLAYING` | si servono le carte. Chi vuole raddoppia, divide o si arrende dal telefono, senza un ordine imposto; il dealer segna gli esiti quando vuole, uno per uno o con «Incassa tutti» e «Paga tutti». Una mano con un esito non accetta più scelte. La fase si salta se le regole non prevedono nessuna di queste scelte |
+| `SETTLEMENT` | nessuno può più scegliere: il dealer segna gli esiti che mancano. Per lui è la stessa schermata |
 
-Quando ogni mano ha un esito, il pagamento è automatico e si apre la mano successiva. Fa eccezione una mano riaperta con «Correggi questa mano» (`reopened`): lì i pagamenti si confermano con un pulsante, per poter cambiare più esiti.
+Quando ogni mano ha un esito, il pagamento è automatico e si apre la mano successiva. Fa eccezione una mano riaperta con «Correggi» (`reopened`): lì i pagamenti si confermano con un pulsante, per poter cambiare più esiti.
 
 ## Poker
 
@@ -234,7 +234,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 
 - **Codice**: 4–10 lettere o cifre, scelto dal dealer o generato (6 caratteri senza simboli ambigui), più un QR code generato localmente (nessun servizio esterno) che porta a `/j/CODICE`.
 - **Giocatori**: entrano con codice e nome. Il nome è univoco nella lobby. Il cookie `fiches_device` lega il dispositivo al suo posto.
-- **Rientro**: lo stesso dispositivo torna al proprio posto. Chi era uscito rientra con lo stesso nome e ritrova il proprio saldo. Se il nome è seduto con un altro dispositivo, il nuovo resta in attesa e decide il dealer: senza PIN né account è l'unico modo per evitare che qualcuno prenda il posto di un altro. Il rientro non crea mai un nuovo giocatore, un nuovo saldo o nuovi movimenti.
+- **Rientro**: chi non ha lasciato il tavolo torna al proprio posto dallo stesso dispositivo, perché lo riconosce il cookie. **Il nome da solo non dà mai accesso a un posto esistente**: da un altro dispositivo, o dopo aver lasciato il tavolo, chi scrive quel nome resta in attesa, senza vedere saldo né storico, finché il dealer non lo autorizza. Senza PIN né account è l'unico modo per evitare che qualcuno prenda il posto di un altro. Il dealer vede il saldo in gioco e se il giocatore è ancora collegato dall'altro telefono. Il rientro non crea mai un nuovo giocatore, un nuovo saldo o nuovi movimenti.
 - **Lobby private o con approvazione**: chi entra resta in attesa e non vede nulla finché il dealer non lo accetta.
 - **Dealer**: solo il dispositivo che crea la lobby. Non esiste un modo per aggiungerne un altro. Un dispositivo può gestire più lobby e, nello stesso tempo, essere seduto come giocatore in una di esse: i due cookie sono indipendenti. Ogni lobby gestita è una riga di `dealer_grants`, verificata su ogni richiesta e su ogni iscrizione WebSocket. Se il cookie si perde (dati del browser cancellati, dispositivo cambiato) la lobby non è più gestibile e si chiude per inattività.
 - **Schede doppie**: nello stesso browser solo una scheda di `/gioca` è attiva. Le altre si scollegano e offrono «Usa questa scheda».
@@ -270,6 +270,7 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 | "Premi" del torneo | Solo punti virtuali di classifica, mostrati nella classifica finale: non diventano fiches e non hanno alcun valore economico. |
 | Frazioni nei pagamenti del Blackjack | Arrotondamento per difetto, deterministico e documentato. |
 | Più dispositivi per lo stesso giocatore | Uno solo attivo; un nuovo dispositivo subentra con l'approvazione del dealer. |
+| Qualcuno scrive il nome di un altro | Non ottiene nulla senza il sì del dealer, sia che il giocatore sia seduto sia che abbia lasciato il tavolo. |
 | Amministratore | Non esiste: ogni lobby ha un solo dealer, il dispositivo che l'ha creata. Integrità e backup restano script da riga di comando per chi gestisce il server. |
 | Ordine di gioco nel Blackjack | Non imposto dall'app: al tavolo si vede già a chi tocca, e un ordine rigido bloccherebbe tutti per un telefono distratto. |
 | Preset di configurazione | Quattro preset pronti nel codice; quelli personali restano sul dispositivo del dealer, perché senza account non c'è un proprietario a cui legarli nel database. |
@@ -303,43 +304,59 @@ Non esistono account. Chi crea una lobby ne è il dealer e sceglie un codice per
 
 ## Design e interfaccia
 
-Riferimenti: Apple Human Interface Guidelines, usate per i fondamenti validi anche sul web (accessibilità, colore, tipografia, layout, scrittura). Le convenzioni specifiche di iOS e macOS non si applicano a un'app web e non sono state imitate.
+**Idea guida.** Uno strumento di lavoro attorno a un tavolo. Il tavolo è ottanio scuro, e sull'ottanio c'è solo la partita: la mano in corso o l'attesa dei giocatori. Tutto il resto è grigio neutro, diviso da linee sottili, con angoli poco arrotondati: i colori vivi sono quelli delle fiches, disegnate in SVG come quelle vere, viste dall'alto (per sceglierle) e di lato, in pila (per vedere quante sono).
 
-**Idea guida.** Un tavolo da gioco: panno verde scuro, una sola luce calda d'ottone per l'azione principale, e le fiches disegnate come quelle vere, in SVG, con colore, inserti sul bordo e valore al centro. Sono l'unico elemento decorativo dell'app, e servono anche a leggere il saldo a colpo d'occhio. Tutto il resto è sobrio.
+**Quattro regole per mantenerla coerente.**
+
+1. Fondo ottanio (`.felt`) solo per il tavolo e per l'insegna della home (nome dell'app e, su PC, "Crea lobby"). Intestazioni e saldo sono neutri. In Luce è ottanio anche il pulsante pieno. Per cambiare tinta bastano `--felt`, `--felt-deep`, il blocco `.felt` e `--action` di Luce in `css/base.css`, più `favicon.svg`; un test ricontrolla i contrasti. Il verde da panno è stato scartato perché qui verde vuol dire vinto.
+2. Un solo pulsante pieno (`variant: 'primary'`) per volta: la prossima cosa da fare. Le correzioni sono `ghost`.
+3. Ogni colore ha un significato: ambra (`--accent`) = fiches impegnate e turno, verde = vinto, rosso = perso o azione distruttiva, arancio = attenzione. Mai da solo: c'è sempre un segno, una parola o una forma.
+4. Ogni cosa si dice una volta sola. Un testo resta se serve per decidere o per capire un'eccezione: niente istruzioni sotto un pulsante che si spiega da sé, niente stati normali ("in gioco", "online"), niente zeri, niente notifiche per ciò che si vede già cambiare. Chi usa un lettore di schermo sente comunque i cambiamenti (`announce()`).
+
+**Due aspetti, un solo codice.** *Sera* (scuro) per le stanze poco illuminate; *Luce* (chiaro) per eventi e locali luminosi. Nell'interfaccia si chiamano Scuro e Chiaro. Cambiano **solo i colori**, all'inizio di `css/base.css`: misure, spazi, posizioni e punti in cui il testo va a capo sono identici, e un test lo controlla; il tavolo è uguale in entrambi. L'aspetto segue il dispositivo oppure si sceglie nella home, in Info (giocatore) o con il sole/luna in alto (dealer); la scelta resta su quel browser. Se ne occupa `js/theme.js`, caricato prima dello stile perché la pagina non lampeggi.
 
 **Due interfacce diverse per compiti diversi.**
 
-- **Giocatore (telefono).** Una colonna, saldo grande in alto con disponibile e impegnato, l'azione del momento al centro dello schermo e a portata di pollice, quattro sezioni in una barra in basso (Tavolo, Storico, Risultati, Info). Pulsanti alti 56–64 px. La puntata del Blackjack si compone toccando le fiches, con annulla, e si conferma con un solo pulsante.
-- **Dealer (tablet o PC).** Dashboard a due colonne: a sinistra la mano in corso con i controlli di gioco, a destra giocatori, saldi e registro dei movimenti. Le operazioni frequenti sono a un tocco; quelle distruttive chiedono conferma e motivo. Su schermi stretti le colonne diventano schede.
+- **Giocatore (telefono).** Il saldo (e, con una puntata in corso, disponibili e impegnate) sta nella barra in alto e resta visibile in ogni sezione e scorrendo; le notifiche compaiono sotto, senza coprirlo. Al centro la mano, in basso le azioni e le quattro sezioni. La puntata del Blackjack si compone toccando le fiches: la pila cresce nel cerchio, l'importo resta fermo accanto. Sotto i 640 px la conferma resta fissa sopra le sezioni, come le azioni del Poker: con le barre del browser aperte su un telefono restano circa 660 px. Un fold con il check gratis chiede conferma.
+- **Dealer (tablet o PC).** Un riquadro dice che cosa succede, quanto c'è in gioco e che cosa fare. Il codice della lobby sta accanto al titolo: premendolo si copia. Nel Blackjack, chiuse le puntate, compaiono subito "Incassa tutti" e "Paga tutti"; per 600 ms dal cambio i pulsanti non rispondono, perché un doppio clic su "Chiudi le puntate" non paghi nessuno. La disposizione dipende dalla larghezza:
 
-**Colore.** Tema scuro, perché si gioca in sale poco illuminate e il dispositivo non deve abbagliare il tavolo. `dark-mode.md › Best practices`: "In rare cases, consider using only a dark appearance in the interface." È un compromesso consapevole: la stessa pagina chiede anche di funzionare in entrambi gli aspetti, e un tema chiaro è un possibile sviluppo. I colori hanno un solo significato ciascuno: ottone = azione principale (mai distruttiva), verde = vincita, rosso = perdita o azione distruttiva, blu = informazione, ambra = attenzione.
+  | Larghezza | Disposizione |
+  |---|---|
+  | da 1700 px | tre colonne: gioco, giocatori, movimenti |
+  | da 1024 px | due colonne: gioco sempre in vista, accanto giocatori o movimenti (due schede) |
+  | sotto | una sezione per volta (tre schede) |
 
-Contrasti misurati (WCAG 2), tutti sopra il 4,5:1 richiesto da `accessibility.md` per il testo fino a 17 pt:
+  Da 1024 px in su una finestra è larga ma bassa (circa 650–760 px utili), quindi tutto ciò che si preme durante la mano sta nella prima schermata: i vincitori si scelgono nel riquadro del tavolo e non in uno sotto, l'intestazione resta fissa, il registro scorre dentro il suo riquadro. Con molti piatti, molte mani divise o il testo ingrandito la pagina torna a scorrere.
+- **Attesa dei giocatori (PC).** Finché la partita non inizia lo schermo si rivolge a chi deve entrare: QR e codice grandi, "Avvia partita" e chi è ancora senza fiches (`pages/dealer/entrance.js`). Chi è seduto si legge nell'elenco accanto. Se la pagina è aperta come `localhost` lo segnala, perché i telefoni non potrebbero raggiungerla.
+- **Home.** Al telefono si propone di entrare, su PC di creare una lobby. L'altra strada resta sempre visibile.
+- **Dealer su telefono.** L'intestazione è una griglia: freccia, titolo e sole/luna sulla prima riga, codice e stato sotto il titolo, azioni a tutta larghezza.
 
-| Coppia | Contrasto |
-|---|---|
-| testo principale #ECEFEA su fondo #0B1410 | 16,1:1 |
-| testo secondario #A3B1A8 su superficie #13201A | 7,5:1 |
-| testo terziario #95A39B su superficie #233830 | 4,8:1 |
-| testo su pulsante ottone #1A1405 su #D9B45A | 9,3:1 |
-| vincita #5BD69A, perdita #F78A8A su superficie #13201A | 9,2:1 e 7,2:1 |
-| testo principale e secondario (#C3CEC7) sul panno, nel punto più chiaro | 9,0:1 e 6,5:1 |
-| bordo dei campi #7D8B83 su superficie #1A2B23 (minimo 3:1) | 4,2:1 |
+**Che cosa cambia su PC, e dove si scrive.** Misure e spazi si cambiano solo nel CSS, in fondo a `css/pages.css` ("PC e tablet orizzontale"). Se invece un comando deve stare in un altro punto della pagina, la vista lo chiede a `isPc()` o `isWidePc()` di `js/dom.js`: così esiste una volta sola, anche per tastiera e lettori di schermo. Le soglie sono le stesse del CSS e un test lo controlla. Tutto ciò che sta lì dentro non tocca i telefoni, nemmeno in orizzontale.
 
-Il colore non è mai l'unico segnale: `color.md › Best practices`: "Avoid relying solely on color to differentiate between objects, indicate interactivity, or communicate essential information." Le cifre hanno sempre il segno (+/−), gli stati hanno un'etichetta testuale e le fiches riportano il valore scritto.
+**Contrasti misurati** (WCAG 2; minimo 4,5:1 per i testi, 3:1 per i bordi dei campi). Il valore è il più basso tra tutti i fondi su cui il colore è usato:
 
-**Tipografia.** Font di sistema, testo di base a 16–17 px, mai sotto 11 px (il minimo di `typography.md` per iOS; a 11 px ci sono solo le lettere dei bottoni D, SB e BB). `typography.md › Ensuring legibility` indica 17 pt come dimensione predefinita su iOS. Gli importi usano cifre tabulari, così le colonne di saldi restano allineate e un numero che cambia non "balla".
+| | Sera | Luce | Sul tavolo |
+|---|---|---|---|
+| testo principale | 11,4:1 | 13,6:1 | 11,4:1 |
+| testo secondario | 7,0:1 | 6,6:1 | 8,3:1 |
+| testo attenuato | 5,8:1 | 5,4:1 | 6,5:1 |
+| vinto / perso | 7,1 / 6,3 | 5,6 / 5,4 | 8,8 / 8,2 |
+| pulsante pieno | 15,9:1 | 9,8:1 | 14,0:1 |
+| bordo dei campi | 4,0:1 | 3,7:1 | 5,2:1 |
 
-**Controlli.** Area di tocco di 44 × 44 px per i comandi principali, 32–36 px per quelli compatti nelle liste del dealer (il minimo WCAG 2.2 AA è 24). `buttons.md › Best practices`: "a button needs a hit region of at least 44x44 pt". Focus da tastiera visibile con contorno ottone. Tutti i pulsanti con sola icona hanno un'etichetta per i lettori di schermo. La checklist completa è in [ACCESSIBILITY.md](ACCESSIBILITY.md).
+`npm run test:unit` li ricontrolla tutti a ogni modifica.
 
-**Movimento.** Animazioni brevi e funzionali: una pila di fiches che cresce, un pannello che sale, un saldo che si aggiorna. Con "riduci movimento" del sistema vengono disattivate. Sono gestite anche le preferenze di contrasto elevato e di trasparenza ridotta.
+**Tipografia.** Instrument Sans (licenza OFL, 30 KB) servito dal nostro server: nessuna richiesta esterna. Testo di base 16 px, mai sotto 13 (12 nei dischetti D, SB e BB). Importi a cifre tabellari: le colonne restano allineate e un numero che cambia non "balla".
 
-**Scrittura.** Tutto in italiano, con frasi che dicono cosa succede ("Rilancia a 40", "Chiudi le puntate", "Chiudi lobby", "Gestisci la lobby"). Gli errori dicono cosa non va e come rimediare, senza scuse. Le schermate vuote indicano il passo successivo.
+**Controlli.** Pulsanti da 48–60 px, 40 quelli compatti (il minimo WCAG 2.2 AA è 24). Il fuoco è un contorno di 3 px. La checklist completa è in [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
+**Movimento.** Solo dove dice qualcosa: il pulsante cede quando lo premi (160 ms), le finestre salgono ed escono più in fretta di come entrano, le fiches si posano sulla pila, la barra del turno si accorcia. Si animano solo `transform` e `opacity`, con transizioni che si possono interrompere. Schede, tabelle e saldi cambiano all'istante. Con "riduci movimento" restano le sole dissolvenze.
+
+**Scrittura.** Tutto in italiano, con frasi che dicono cosa succede ("Chiudi le puntate", "Paga tutti", "Copia il link"). Fanno eccezione le azioni del Poker, che hanno un nome solo ovunque (Fold, Check, Call, Bet, Raise, All-in): pulsanti del giocatore, tavolo del dealer e storico lo prendono da `POKER_ACTION_LABELS`. "Passa" non si usa: per molti vuol dire check. Gli errori dicono cosa non va e come rimediare, senza scuse. Le schermate vuote indicano il passo successivo.
 
 ## Limiti noti e possibili sviluppi
 
 - Il mutex per sessione è nel processo; con più istanze del server la serializzazione è comunque garantita dal `FOR UPDATE`, ma la pubblicazione delle viste in tempo reale richiederebbe un canale comune, per esempio `LISTEN/NOTIFY` di PostgreSQL.
-- Tema chiaro non disponibile.
 - Le notifiche arrivano solo con l'app aperta (nessuna notifica push del sistema).
 - Senza account non c'è una classifica tra lobby diverse né uno storico personale che segua un giocatore da una serata all'altra.
 - Il dealer che perde il cookie perde la gestione della lobby: è il prezzo dell'assenza di password.

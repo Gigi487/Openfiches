@@ -77,25 +77,67 @@ export function chip(d, size = 44, { label, class: extra } = {}) {
   );
 }
 
-/** Pila vista di lato: l'altezza cresce con il numero (fino a 12 strati), il conteggio è sempre scritto. */
-function chipStack(d, count) {
-  const lum = luminance(d.color);
-  const stripe = lum > 0.35 ? '#1c1c1ed9' : '#f4f1eae6';
+const DISC = 6; // spessore di una fiche nella pila
+const LAYERS = 12; // oltre, la pila non cresce: il numero è comunque scritto accanto
+
+/**
+ * Pila vista di lato, come sul tavolo. `list` = fiches dal basso verso l'alto ({ color }).
+ * Solo decorativa: chi la usa scrive sempre accanto valore o quantità.
+ */
+export function tower(list, width = 52) {
+  const discs = list.slice(-LAYERS);
+  const height = 20 + discs.length * DISC;
   return h(
-    'div',
-    { class: 'chip-stack' },
-    h(
-      'div',
-      { class: cx('chip-pile', lum < 0.03 && 'chip-pile-dark'), 'aria-hidden': 'true' },
-      Array.from({ length: Math.min(count, 12) }, (_, i) =>
-        h('span', { style: { '--chip': d.color, '--stripe': stripe, 'animation-delay': `${i * 18}ms` } }),
-      ),
-      chip(d, 40),
-    ),
-    h('p', { class: 'num strong' }, `×${count}`),
-    h('p', { class: 'num tiny faint' }, fmt(d.value)),
+    'svg',
+    {
+      class: 'tower',
+      width,
+      height: (width * height) / 52,
+      viewBox: `0 0 52 ${height}`,
+      'aria-hidden': 'true',
+    },
+    discs.map((d, i) => {
+      const lum = luminance(d.color);
+      const edge = lum > 0.35 ? '#1C1C1E' : '#F4F1EA';
+      const y = height - 11 - (i + 1) * DISC; // centro della faccia superiore
+      const last = i === discs.length - 1;
+      const side = `M2 ${y}v${DISC}a24 8 0 0 0 48 0v-${DISC}z`;
+      const rim = `M2 ${y + DISC / 2}a24 8 0 0 0 48 0`;
+      return h(
+        'g',
+        { key: i },
+        h('path', { d: side, fill: d.color, stroke: lum < 0.03 ? '#ffffff73' : '#00000073', 'stroke-width': 0.8 }),
+        h('path', { d: rim, fill: 'none', stroke: edge, 'stroke-width': DISC - 1.4, 'stroke-dasharray': '0 5.7 6 12 6 12 6 99' }),
+        h('ellipse', { cx: 26, cy: y, rx: 24, ry: 8, fill: d.color, stroke: lum < 0.03 ? '#ffffff8c' : '#00000059', 'stroke-width': 0.8 }),
+        // La faccia si vede solo sulla fiche in cima
+        last ? h('ellipse', { cx: 26, cy: y, rx: 20, ry: 6.4, fill: 'none', stroke: edge, 'stroke-width': 2.6, 'stroke-dasharray': '6 8' }) : null,
+        last ? h('ellipse', { cx: 26, cy: y, rx: 14, ry: 4.3, fill: '#00000024' }) : null,
+      );
+    }),
   );
 }
+
+/** Un importo in fiches: le pile che farebbe un dealer, dai tagli più alti. Decorative, l'importo va scritto accanto. */
+export function pile(amount, denominations, { width = 40, stacks = 4 } = {}) {
+  const out = [];
+  let left = amount;
+  for (const d of [...denominations].sort((a, b) => b.value - a.value)) {
+    const n = Math.floor(left / d.value);
+    left -= n * d.value;
+    if (n && out.length < stacks) out.push(h('span', { key: d.value }, tower(Array(Math.min(n, 8)).fill(d), width)));
+  }
+  return h('div', { class: 'chip-pile', 'aria-hidden': 'true' }, out);
+}
+
+/** Una denominazione del giocatore: pila, quantità e valore. L'altezza cresce fino a 12 fiches. */
+const chipStack = (d, count) =>
+  h(
+    'div',
+    { class: 'chip-stack' },
+    tower(Array(Math.min(count, LAYERS)).fill(d), 58),
+    h('p', { class: 'num strong' }, `×${count}`),
+    h('p', { class: 'num small muted' }, `da ${fmt(d.value)}`),
+  );
 
 /** Rastrelliera: tutte le fiches disponibili del giocatore, per denominazione. */
 export function chipRack(counts, denominations) {
@@ -146,7 +188,7 @@ export function chipPicker(denominations, counts, onChange) {
         'li',
         { key: d.value, class: cx(n > 0 && 'on') },
         // La fiche si può toccare, ma con Tab e lettore di schermo basta il "+" qui sotto: fa la stessa cosa
-        add({ class: 'chip-btn', tabindex: -1, 'aria-hidden': 'true' }, chip(d, 48)),
+        add({ class: 'chip-btn', tabindex: -1, 'aria-hidden': 'true' }, chip(d, 60)),
         h(
           'div',
           { class: 'row tight' },

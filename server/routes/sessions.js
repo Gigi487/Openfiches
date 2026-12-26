@@ -230,7 +230,6 @@ bj('close-insurance', 'closeInsurance', null, (ctx) => BJ.bjCloseInsurance(ctx))
 bj('dealer-blackjack', 'dealerBlackjack', obj({ hasBlackjack: bool }), (ctx, b) =>
   BJ.bjDeclareDealer(ctx, b.hasBlackjack),
 );
-bj('close-playing', 'closePlaying', null, (ctx) => BJ.bjClosePlaying(ctx));
 bj(
   'outcome',
   'outcome',

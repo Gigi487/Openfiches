@@ -1,7 +1,8 @@
 import { POKER_ACTION_LABELS, STREET_LABELS } from '../../../shared/index.js';
 import { send } from '../../api.js';
-import { positionMarks, tournamentClock } from '../../components/poker-table.js';
-import { cx, h, refresh, refreshIn } from '../../dom.js';
+import { pile } from '../../components/chip.js';
+import { positionMarks, streetSteps, tournamentClock } from '../../components/poker-table.js';
+import { cx, h, isPc, refresh, refreshIn } from '../../dom.js';
 import { chips, countdown, signed, time } from '../../format.js';
 import { icon } from '../../icons.js';
 import { badge, button, card, createActions, numberInput, segmented } from '../../ui.js';
@@ -20,19 +21,19 @@ export function createPokerControl({ confirm }) {
       void: [
         'Annullare la mano in corso?',
         'Annulla la mano',
-        'Tutte le puntate della mano vengono restituite ai giocatori con operazioni di rimborso.',
+        'Le puntate tornano ai giocatori.',
         'void',
       ],
       undo: [
         'Annullare l’ultima azione?',
         'Annulla azione',
-        'L’ultima azione registrata viene annullata e le fiches eventualmente impegnate tornano disponibili.',
+        'Le fiches impegnate con quell’azione tornano al giocatore.',
         'undo-action',
       ],
       unsettle: [
         'Annullare l’esito della mano?',
         'Annulla esito',
-        'Le vincite assegnate vengono stornate e la mano torna allo showdown, pronta per un nuovo esito.',
+        'La mano torna allo showdown.',
         'undo-settlement',
       ],
     }[kind];
@@ -50,14 +51,14 @@ export function createPokerControl({ confirm }) {
   // ── Tra una mano e l'altra ──
 
   function lastHand(hand) {
-    if (!hand) return h('p', { class: 'muted' }, 'Nessuna mano giocata finora.');
+    if (!hand) return null;
     const nick = new Map(hand.seats.map((s) => [s.participantId, s.nickname]));
     const net = (hand.result?.net ?? []).filter((n) => n.net !== 0).sort((a, b) => b.net - a.net);
     return [
       h(
         'p',
         { class: 'muted' },
-        `Ultima mano #${hand.handNumber} · ${hand.status === 'VOIDED' ? 'annullata' : 'conclusa'}`,
+        `Mano #${hand.handNumber}${hand.status === 'VOIDED' ? ' · annullata' : ''}`,
       ),
       h(
         'ul',
@@ -79,42 +80,45 @@ export function createPokerControl({ confirm }) {
     const eligible = v.participants.filter(
       (p) => p.status === 'ACTIVE' && !p.sittingOut && p.seat !== null && p.balances.available > 0,
     ).length;
-    const why = !running
+    const title = !running
       ? v.status === 'PAUSED'
-        ? 'Tavolo sospeso: riprendi per giocare.'
-        : 'Avvia la partita per iniziare a distribuire le mani.'
-      : eligible < 2
-        ? v.tournament?.finished
-          ? 'Torneo concluso: chiudi la lobby per il riepilogo.'
-          : v.tournament && v.poker
-            ? 'Assegna un rebuy a chi è senza fiches, oppure chiudi la lobby per la classifica finale.'
-            : 'Servono almeno due giocatori seduti con fiches disponibili.'
-        : null;
+        ? 'Tavolo sospeso'
+        : 'Partita non avviata'
+      : v.tournament?.finished
+        ? 'Torneo concluso'
+        : eligible < 2
+          ? 'Servono due giocatori con fiches'
+          : 'Pronti per la prossima mano';
+    const canDeal = running && !v.tournament?.finished;
     return card(
-      'felt pad-lg',
+      'felt table',
+      h('h2', { class: 'phase' }, title),
       lastHand(v.poker),
-      h(
-        'div',
-        { class: 'row wrap mt' },
-        button(
-          {
-            variant: 'primary',
-            size: 'lg',
-            disabled: !running || eligible < 2 || v.tournament?.finished,
-            loading: actions.busy === 'new',
-            onclick: () => act('new', `${base}/hands`),
-          },
-          'Nuova mano',
-        ),
-        v.canUndoSettlement
-          ? button(
-              { size: 'lg', onclick: () => ask(base, 'unsettle') },
-              icon('undo', 18),
-              `Annulla esito mano #${v.poker?.handNumber}`,
-            )
-          : null,
-      ),
-      why ? h('p', { class: 'muted mt' }, why) : null,
+      canDeal || v.canUndoSettlement
+        ? h(
+            'div',
+            { class: 'table-actions' },
+            canDeal
+              ? button(
+                  {
+                    variant: 'primary',
+                    size: 'lg',
+                    disabled: eligible < 2,
+                    loading: actions.busy === 'new',
+                    onclick: () => act('new', `${base}/hands`),
+                  },
+                  'Nuova mano',
+                )
+              : null,
+            v.canUndoSettlement
+              ? button(
+                  { size: 'lg', onclick: () => ask(base, 'unsettle') },
+                  icon('undo', 18),
+                  'Annulla esito',
+                )
+              : null,
+          )
+        : null,
     );
   }
 
@@ -152,10 +156,14 @@ export function createPokerControl({ confirm }) {
                 h(
                   'span',
                   { class: 'row wrap tight' },
-                  isTurn ? h('span', { class: 'dot dot-turn', role: 'img', 'aria-label': 'Di turno' }) : null,
-                  h('span', { class: 'medium' }, s.nickname),
+                  h(
+                    'span',
+                    { class: 'medium' },
+                    isTurn ? h('span', { class: 'dot dot-turn', role: 'img', 'aria-label': 'Di turno' }) : null,
+                    s.nickname,
+                  ),
                   positionMarks(hand, s),
-                  s.allIn ? badge('brass', 'All-in') : null,
+                  s.allIn ? badge('accent', 'All-in') : null,
                   s.folded ? badge('neutral', 'Fold') : null,
                 ),
                 // Sugli schermi stretti (e con lo zoom) le ultime due colonne diventano questa riga
@@ -164,7 +172,7 @@ export function createPokerControl({ confirm }) {
               h('td', { class: 'num right' }, chips(s.stack)),
               h(
                 'td',
-                { class: cx('num right strong', s.roundBet ? 'brass' : 'faint') },
+                { class: cx('num right strong', s.roundBet ? 'accent' : 'faint') },
                 s.roundBet ? chips(s.roundBet) : '–',
               ),
               h('td', { class: 'num right muted' }, chips(s.totalBet)),
@@ -181,45 +189,37 @@ export function createPokerControl({ confirm }) {
   }
 
   function pots(hand) {
-    const relevant = hand.pots.length > 1 || hand.refunds.length;
+    // Su PC allo showdown ogni piatto ha già la sua riga, con i nomi di chi lo contende
+    const list = isPc() && hand.street === 'SHOWDOWN' ? [] : hand.pots;
+    const relevant = list.length > 1 || hand.refunds.length;
     if (!relevant || !(hand.street === 'SHOWDOWN' || hand.seats.some((s) => s.allIn))) return null;
     const nick = (id) => hand.seats.find((s) => s.participantId === id)?.nickname;
     return h(
       'div',
       { class: 'row wrap pots' },
-      hand.pots.map((p) => badge('brass', `${p.label}: ${chips(p.amount)} · ${p.eligible.length} giocatori`)),
+      list.map((p) => badge('neutral', `${p.label}: ${chips(p.amount)} · ${p.eligible.length} giocatori`)),
       hand.refunds.map((r) =>
         badge('neutral', `Da restituire a ${nick(r.participantId)}: ${chips(r.amount)}`),
       ),
     );
   }
 
-  /** Chi deve agire e quanto tempo ha. La scelta è solo sua: allo scadere passa, oppure abbandona. */
-  function turn(v, hand) {
+  /** Che cosa sta succedendo: il titolo grande, un avviso se serve e, se qualcuno deve agire, il tempo che gli resta. */
+  function now(v, hand) {
     const seat = hand.seats.find((s) => s.participantId === hand.toActParticipantId);
-    if (!seat || hand.street === 'SHOWDOWN') return null;
+    if (hand.street === 'SHOWDOWN') return ['Assegna il piatto', null];
+    if (!seat) return ['Giro concluso', null];
     const connected = v.participants.find((p) => p.id === seat.participantId)?.connected;
-    const left = hand.turnDeadline ? new Date(hand.turnDeadline) - Date.now() : null;
-    return card(
-      'pad row between',
-      h(
-        'div',
-        null,
-        h('p', null, 'Tocca a ', h('span', { class: 'strong' }, seat.nickname)),
-        h(
-          'p',
-          { class: cx('small', connected ? 'muted' : 'warn') },
-          `${connected ? 'Sceglie dal suo telefono' : 'Non collegato'}: allo scadere check se può, altrimenti fold`,
-        ),
-      ),
-      left !== null
-        ? h('span', { class: cx('num pot', left < 10_000 ? 'loss' : 'muted') }, countdown(left))
-        : null,
-    );
+    return [
+      `Tocca a ${seat.nickname}`,
+      connected ? null : 'Non collegato',
+      hand.turnDeadline ? new Date(hand.turnDeadline) - Date.now() : null,
+    ];
   }
 
   // ── Showdown ──
 
+  /** La scelta dei vincitori: { rows = una riga per piatto, copy = stessi vincitori ovunque, confirm = pulsante di conferma } */
   function assignPots(v, hand, base) {
     const key = `${hand.roundId}:${hand.pots.length}`;
     if (showdown.key !== key)
@@ -257,18 +257,10 @@ export function createPokerControl({ confirm }) {
               : {}),
           })),
         },
-        'Piatto assegnato',
       );
 
-    return card(
-      'pad edge-brass',
-      h('h3', { class: 'title' }, 'Showdown: assegna i piatti'),
-      h(
-        'p',
-        { class: 'muted' },
-        'Ogni piatto può andare solo a chi lo ha conteso. I resti indivisibili vanno al primo vincitore a sinistra del bottone.',
-      ),
-      hand.pots.map((p, i) => {
+    return {
+      rows: hand.pots.map((p, i) => {
         const c = choice[i];
         return h(
           'fieldset',
@@ -332,32 +324,37 @@ export function createPokerControl({ confirm }) {
                     )
                   : null,
                 splitOk(c) ? null : h('p', { class: 'small warn' }, 'Le percentuali devono sommare a 100.'),
+                !c.percent && p.amount % c.winners.length
+                  ? h('p', { class: 'small muted' }, 'Il resto va al primo vincitore a sinistra del bottone.')
+                  : null,
               ]
             : null,
         );
       }),
-      h(
-        'div',
-        { class: 'row wrap between mt' },
+      copy:
         hand.pots.length > 1
-          ? button(
-              { disabled: !choice[0].winners.length, onclick: copyMain },
-              'Stessi vincitori nei side pot',
-            )
-          : h('span'),
-        button(
-          {
-            variant: 'primary',
-            size: 'lg',
-            disabled: !ready || v.status !== 'RUNNING',
-            loading: actions.busy === 'settle',
-            onclick: settle,
-          },
-          'Conferma risultato',
-        ),
+          ? button({ disabled: !choice[0].winners.length, onclick: copyMain }, 'Stessi vincitori nei side pot')
+          : null,
+      confirm: button(
+        {
+          variant: 'primary',
+          size: 'lg',
+          disabled: !ready || v.status !== 'RUNNING',
+          loading: actions.busy === 'settle',
+          onclick: settle,
+        },
+        'Conferma risultato',
       ),
-    );
+    };
   }
+
+  /** Telefoni e tablet verticali: la scelta sta in un riquadro suo, sotto il tavolo. */
+  const assignCard = ({ rows, copy, confirm }) =>
+    card(
+      'pad',
+      rows,
+      h('div', { class: 'row wrap between mt' }, copy ?? h('span'), confirm),
+    );
 
   /** La situazione in una frase: i lettori di schermo la leggono a ogni cambiamento. */
   function situation(hand) {
@@ -372,65 +369,79 @@ export function createPokerControl({ confirm }) {
     const running = v.status === 'RUNNING';
     const canDeal = hand.canAdvance && hand.nextStreet;
     const nobodyBets = hand.seats.filter((s) => !s.folded && !s.allIn).length <= 1;
+    const [title, text, left] = now(v, hand);
+    const assign = hand.street === 'SHOWDOWN' ? assignPots(v, hand, base) : null;
+    const inside = isPc() ? assign : null;
     return [
       card(
-        'felt',
+        'felt table',
+        h('div', { class: 'row wrap between' }, streetSteps(hand.street), h('p', { class: 'muted' }, `Mano #${hand.handNumber}`)),
         h(
           'div',
-          { class: 'row between hand-head' },
+          { class: 'hand-now' },
           h(
             'div',
-            null,
-            h('p', { class: 'muted' }, `Mano #${hand.handNumber}`),
-            h('h2', { class: 'phase' }, STREET_LABELS[hand.street]),
+            { class: 'pot-block' },
+            pile(hand.potTotal, v.denominations, { width: 46, stacks: 3 }),
+            h('div', null, h('p', { class: 'muted' }, 'Piatto'), h('p', { class: 'num amount' }, chips(hand.potTotal))),
           ),
           h(
             'div',
-            { class: 'right' },
-            h('p', { class: 'muted' }, 'Piatto'),
-            h('p', { class: 'num pot' }, chips(hand.potTotal)),
+            { class: 'now' },
+            h('div', null, h('h2', { class: 'phase' }, title), text ? h('p', { class: 'warn' }, text) : null),
+            left != null
+              ? h('p', { class: cx('num amount clock', left < 10_000 && 'loss') }, countdown(left))
+              : null,
           ),
         ),
         pots(hand),
-        handTable(hand),
-      ),
-      turn(v, hand),
-      hand.street === 'SHOWDOWN' ? assignPots(v, hand, base) : null,
-      card(
-        'pad-sm row wrap',
-        canDeal
-          ? button(
-              {
-                variant: 'primary',
-                disabled: !running,
-                loading: actions.busy === 'adv',
-                onclick: () => act('adv', `${base}/advance`),
-              },
-              `Distribuisci: ${STREET_LABELS[hand.nextStreet]}`,
-            )
-          : null,
-        canDeal && hand.nextStreet !== 'SHOWDOWN' && nobodyBets
-          ? button(
-              {
-                disabled: !running,
-                loading: actions.busy === 'sd',
-                onclick: () => act('sd', `${base}/advance`, { toShowdown: true }),
-              },
-              'Vai allo showdown',
-            )
-          : null,
-        button(
-          { variant: 'ghost', disabled: !hand.canUndoAction, onclick: () => ask(base, 'undo') },
-          icon('undo', 18),
-          'Annulla ultima azione',
+        inside ? h('div', { class: 'assign' }, inside.rows) : null,
+        h(
+          'div',
+          { class: 'table-actions' },
+          inside ? [inside.confirm, inside.copy] : null,
+          canDeal
+            ? button(
+                {
+                  variant: 'primary',
+                  size: 'lg',
+                  disabled: !running,
+                  loading: actions.busy === 'adv',
+                  onclick: () => act('adv', `${base}/advance`),
+                },
+                `Distribuisci: ${STREET_LABELS[hand.nextStreet]}`,
+              )
+            : null,
+          canDeal && hand.nextStreet !== 'SHOWDOWN' && nobodyBets
+            ? button(
+                {
+                  size: 'lg',
+                  disabled: !running,
+                  loading: actions.busy === 'sd',
+                  onclick: () => act('sd', `${base}/advance`, { toShowdown: true }),
+                },
+                'Vai allo showdown',
+              )
+            : null,
+          h(
+            'div',
+            { class: 'corrections' },
+            button(
+              { variant: 'ghost', disabled: !hand.canUndoAction, onclick: () => ask(base, 'undo') },
+              icon('undo', 18),
+              'Annulla ultima azione',
+            ),
+            button({ variant: 'ghost', class: 'loss', onclick: () => ask(base, 'void') }, 'Annulla mano'),
+          ),
         ),
-        button({ variant: 'ghost', class: 'loss push', onclick: () => ask(base, 'void') }, 'Annulla mano'),
       ),
+      assign && !inside ? assignCard(assign) : null,
+      card('hand-card', handTable(hand)),
       hand.log.length
         ? h(
             'details',
             { class: 'card pad-x' },
-            h('summary', null, `Cronologia della mano (${hand.log.length})`),
+            h('summary', null, 'Cronologia della mano'),
             h(
               'ol',
               { class: 'log', tabindex: 0, 'aria-label': 'Azioni, dalla più recente' },
@@ -460,7 +471,7 @@ export function createPokerControl({ confirm }) {
   function tournament(v, t) {
     const clock = tournamentClock(t);
     return card(
-      'pad',
+      'pad tournament',
       h(
         'div',
         { class: 'row wrap between top' },
@@ -488,19 +499,15 @@ export function createPokerControl({ confirm }) {
           h(
             'p',
             { class: 'small muted' },
-            !t.paused
-              ? 'Fine livello tra'
-              : v.status === 'PAUSED'
-                ? 'Timer fermo (tavolo sospeso)'
-                : 'Durata del livello',
+            !t.paused ? 'Fine livello tra' : v.status === 'PAUSED' ? 'Timer fermo' : 'Durata del livello',
           ),
           h('p', { class: cx('num pot', clock.left < 60_000 && !t.paused && 'warn') }, countdown(clock.left)),
         ),
         h(
           'div',
           { class: 'row' },
-          badge(t.rebuyOpen ? 'positive' : 'neutral', `Rebuy ${t.rebuyOpen ? 'aperti' : 'chiusi'}`),
-          badge(t.addOnOpen ? 'positive' : 'neutral', `Add-on ${t.addOnOpen ? 'aperto' : 'chiuso'}`),
+          t.rebuyOpen ? badge('positive', 'Rebuy aperti') : null,
+          t.addOnOpen ? badge('positive', 'Add-on aperto') : null,
         ),
       ),
       h(

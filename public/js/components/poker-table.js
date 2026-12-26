@@ -1,4 +1,5 @@
 // Parti in comune tra la vista del dealer e quella del giocatore.
+import { STREET_LABELS } from '../../shared/index.js';
 import { h } from '../dom.js';
 import { abbr } from '../ui.js';
 
@@ -17,3 +18,23 @@ export const tournamentClock = (t) => ({
   level: t.finished ? 'Torneo concluso' : `Livello ${t.levelIndex + 1}${t.level.isBreak ? ' · pausa' : ''}`,
   left: t.levelEndsAt && !t.paused ? new Date(t.levelEndsAt) - Date.now() : t.remainingMs,
 });
+
+const STREETS = ['PREFLOP', 'FLOP', 'TURN', 'RIVER', 'SHOWDOWN'];
+
+/** A che punto è la mano: le cinque fasi in fila, quella in corso evidenziata. */
+export const streetSteps = (street) =>
+  h(
+    'ol',
+    { class: 'steps', 'aria-label': 'Fasi della mano' },
+    STREETS.map((s, i) =>
+      h(
+        'li',
+        {
+          key: s,
+          class: i < STREETS.indexOf(street) ? 'done' : null,
+          'aria-current': s === street ? 'step' : null,
+        },
+        STREET_LABELS[s],
+      ),
+    ),
+  );

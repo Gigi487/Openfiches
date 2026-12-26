@@ -1,12 +1,12 @@
 import { BJ_ACTION_LABELS, BJ_OUTCOME_LABELS, BJ_PHASE_LABELS } from '../../../shared/index.js';
 import { send } from '../../api.js';
-import { chip } from '../../components/chip.js';
+import { chip, pile, tower } from '../../components/chip.js';
 import { cx, h, refresh } from '../../dom.js';
 import { chips, signed, toneOf } from '../../format.js';
 import { icon } from '../../icons.js';
 import { badge, button, card, createActions } from '../../ui.js';
 
-const STATUS = { ACTIVE: 'In gioco', STOOD: 'In gioco', DOUBLED: 'Raddoppiata', SURRENDERED: 'Resa' };
+const STATUS = { DOUBLED: 'Raddoppiata', SURRENDERED: 'Resa' };
 // Solo le scelte che muovono fiches: carta e stai si dicono al tavolo
 const ORDER = ['DOUBLE', 'SPLIT', 'SURRENDER'];
 
@@ -20,7 +20,7 @@ export function createBlackjackPlayer() {
     if (!a.canBet)
       return a.spotsUsed >= a.maxSpots
         ? null
-        : card('pad center muted', 'Puntate non disponibili in questo momento.');
+        : card('pad center muted', 'Non puoi puntare adesso');
     const { available } = v.me.balances;
     const disabled = v.session.status !== 'RUNNING';
     const amount = bet.stack.reduce((s, x) => s + x, 0);
@@ -32,7 +32,7 @@ export function createBlackjackPlayer() {
           ? 'Supera la puntata massima'
           : amount && amount < a.minBet
             ? `La puntata minima è ${chips(a.minBet)}`
-            : `Disponibili ${chips(available - amount)}`;
+            : null;
     const setStack = (stack) => {
       bet.stack = stack;
       refresh();
@@ -40,21 +40,36 @@ export function createBlackjackPlayer() {
     const confirmBet = async () => {
       if (await actions.run('bet', () => send('/play/bj/bet', { amount }))) setStack([]);
     };
+    const colors = new Map(v.session.denominations.map((d) => [d.value, d]));
     return card(
-      'pad',
+      'felt pad',
       h(
         'div',
-        { class: 'row between' },
+        { class: 'row between wrap' },
         h('h3', { class: 'section' }, a.spotsUsed ? 'Aggiungi un’altra mano' : 'La tua puntata'),
-        h('p', { class: 'num small faint' }, `da ${chips(a.minBet)} a ${chips(a.maxBet)}`),
+        h('p', { class: 'num muted' }, `da ${chips(a.minBet)} a ${chips(a.maxBet)}`),
       ),
       h(
         'div',
-        // Azzerata dopo la conferma non va riletta: si sente già "Puntata accettata"
-        { class: 'center mt', 'aria-live': amount ? 'polite' : 'off', 'aria-atomic': 'true' },
-        h('span', { class: 'sr-only' }, 'Puntata '),
-        h('p', { class: cx('num amount', amount > limit && 'loss') }, chips(amount)),
-        h('p', { class: 'small faint' }, hint),
+        { class: 'bet-spot' },
+        h(
+          'div',
+          { class: 'bet-circle' },
+          bet.stack.length
+            ? tower(
+                bet.stack.map((value) => colors.get(value)),
+                52,
+              )
+            : null,
+        ),
+        h(
+          'div',
+          // Azzerata dopo la conferma non va riletta: si sente già "Puntata accettata"
+          { class: 'grow', 'aria-live': amount ? 'polite' : 'off', 'aria-atomic': 'true' },
+          h('span', { class: 'sr-only' }, 'Puntata '),
+          h('p', { class: cx('num amount', amount > limit && 'loss') }, chips(amount)),
+          hint ? h('p', { class: 'muted mt-sm' }, hint) : null,
+        ),
       ),
       h(
         'div',
@@ -73,7 +88,7 @@ export function createBlackjackPlayer() {
                 'aria-label': `Aggiungi ${chips(d.value)}`,
                 onclick: () => setStack([...bet.stack, d.value]),
               },
-              chip(d, 54),
+              chip(d, 60),
             ),
           ),
       ),
@@ -100,11 +115,6 @@ export function createBlackjackPlayer() {
           `Conferma puntata${amount ? ` ${chips(amount)}` : ''}`,
         ),
       ),
-      h(
-        'p',
-        { class: 'tiny faint center mt' },
-        'Puoi ritirarla finché il dealer non chiude le puntate.',
-      ),
     );
   }
 
@@ -116,14 +126,11 @@ export function createBlackjackPlayer() {
       actions.run(id(type), () => send('/play/bj/action', { handId: x.id, type, amount }));
     const main = ORDER.filter((a) => can.includes(a));
     const mustAnswer = can.includes('NO_INSURANCE'); // il dealer aspetta solo la risposta sull'assicurazione
-    const tone = x.outcome
-      ? ({ WIN: 'positive', BLACKJACK: 'positive', PUSH: 'neutral' }[x.outcome] ?? 'negative')
-      : mustAnswer
-        ? 'brass'
-        : 'neutral';
+    const tone = ({ WIN: 'positive', BLACKJACK: 'positive', LOSS: 'negative', SURRENDER: 'negative' })[x.outcome];
+    const label = x.outcome ? BJ_OUTCOME_LABELS[x.outcome] : STATUS[x.status];
 
     return card(
-      cx('pad', mustAnswer && 'my-turn'),
+      cx('felt pad', mustAnswer && 'my-turn'),
       h(
         'div',
         { class: 'row between top' },
@@ -132,18 +139,18 @@ export function createBlackjackPlayer() {
           null,
           h(
             'p',
-            { class: 'small muted' },
-            ['La tua puntata', x.fromSplit && 'mano divisa', x.doubled && 'raddoppiata']
-              .filter(Boolean)
-              .join(' · '),
+            { class: 'muted' },
+            x.fromSplit ? 'Mano divisa' : 'La tua puntata',
           ),
-          h('p', { class: 'num pot' }, chips(x.bet)),
+          h(
+            'div',
+            { class: 'bet mt-sm' },
+            pile(x.bet, v.session.denominations, { width: 44, stacks: 3 }),
+            h('p', { class: 'num pot' }, chips(x.bet)),
+          ),
           x.insurance ? h('p', { class: 'num small muted' }, `Assicurazione ${chips(x.insurance)}`) : null,
         ),
-        badge(
-          tone,
-          x.outcome ? BJ_OUTCOME_LABELS[x.outcome] : mustAnswer ? 'Tocca a te' : STATUS[x.status],
-        ),
+        label ? badge(tone ?? 'neutral', label) : null,
       ),
       x.payout
         ? h('p', { class: `num title mt ${toneOf(x.payout.profit)}` }, signed(x.payout.profit))
@@ -167,15 +174,15 @@ export function createBlackjackPlayer() {
             { class: 'mt' },
             h(
               'p',
-              { class: 'muted' },
-              'Il banco mostra un asso. Vuoi assicurarti? Paga 2:1 se il banco ha Blackjack.',
+              { class: 'strong' },
+              'Vuoi assicurarti? Paga 2:1',
             ),
             h(
               'div',
               { class: 'grid-2 mt' },
               button(
                 { size: 'lg', loading: actions.busy === id('NO_INSURANCE'), onclick: act('NO_INSURANCE') },
-                'No, grazie',
+                'No',
               ),
               button(
                 {
@@ -193,12 +200,13 @@ export function createBlackjackPlayer() {
       main.length
         ? h(
             'div',
-            { class: 'grid-2 mt' },
+            { class: 'grid-2 moves mt' },
             main.map((a) =>
               button(
                 {
                   key: a,
                   size: 'lg',
+                  class: 'two-lines',
                   variant: a === 'SURRENDER' ? 'danger' : 'secondary',
                   loading: actions.busy === id(a),
                   onclick: act(a),
@@ -211,9 +219,6 @@ export function createBlackjackPlayer() {
             ),
           )
         : null,
-      r.phase === 'PLAYING' && main.length
-        ? h('p', { class: 'tiny faint center mt' }, 'Solo se vuoi cambiare la puntata: carta e stai si dicono al dealer.')
-        : null,
     );
   }
 
@@ -224,7 +229,7 @@ export function createBlackjackPlayer() {
     if (!mine) return null;
     return h(
       'p',
-      { class: 'row between small muted mt' },
+      { class: 'row between muted' },
       `Mano #${last.roundNumber}: ${mine.outcomes.map((o) => BJ_OUTCOME_LABELS[o].toLowerCase()).join(', ')}`,
       h('span', { class: `num strong ${toneOf(mine.net)}` }, signed(mine.net)),
     );
@@ -233,20 +238,17 @@ export function createBlackjackPlayer() {
   return {
     view(v) {
       const r = v.session.blackjack;
-      if (!r)
-        return card(
-          'pad-lg center muted',
-          'Le puntate si aprono appena il tavolo è in gioco.',
-          lastResult(v),
-        );
+      const last = lastResult(v);
+      if (!r) return last ? card('pad', last) : null;
       const mine = r.hands.filter((x) => x.participantId === v.me.id);
       const betting = r.phase === 'BETTING';
       return [
-        card(
-          'felt pad',
+        h(
+          'div',
+          null,
           h('p', { class: 'muted' }, `Mano #${r.roundNumber}`),
           h('h3', { class: 'heading' }, BJ_PHASE_LABELS[r.phase]),
-          betting ? lastResult(v) : null,
+          betting ? last : null,
         ),
         mine.map((x, i) =>
           h(
@@ -260,7 +262,7 @@ export function createBlackjackPlayer() {
           ),
         ),
         betting && v.blackjack ? betBuilder(v, r) : null,
-        !betting && !mine.length ? card('pad center muted', 'Non hai puntato in questa mano.') : null,
+        !betting && !mine.length ? card('pad center muted', 'Non hai puntato in questa mano') : null,
       ];
     },
   };

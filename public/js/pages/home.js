@@ -1,17 +1,19 @@
 import { GAME_LABELS, SESSION_STATUS_LABELS } from '../../shared/index.js';
 import { send } from '../api.js';
 import { auth, refreshAuth } from '../auth.js';
-import { chip } from '../components/chip.js';
-import { h } from '../dom.js';
+import { tower } from '../components/chip.js';
+import { h, isPc } from '../dom.js';
 import { cleanCode } from '../format.js';
 import { icon } from '../icons.js';
 import { go, link } from '../router.js';
-import { badge, button, card, createActions, field, focusInvalid, input, statusTone } from '../ui.js';
+import { badge, button, card, createActions, field, focusInvalid, input, statusTone, themeChoice } from '../ui.js';
 
+// Le pile dell'insegna: [colore, quante fiches]
 const BRAND_CHIPS = [
-  { value: 5, color: '#C8323C' },
-  { value: 25, color: '#2E8B57' },
-  { value: 100, color: '#1C1C1E' },
+  ['#F4F1EA', 4],
+  ['#C8323C', 9],
+  ['#2E8B57', 6],
+  ['#1C1C1E', 3],
 ];
 
 export function Home() {
@@ -33,29 +35,49 @@ export function Home() {
       go('/gioca');
     });
 
+  const createButton = (props) =>
+    button({ size: 'lg', ...props, onclick: () => go('/crea') }, icon('plus', 20), 'Crea lobby');
+
+  /** Al telefono di solito c'è chi gioca, al PC chi tiene il banco: cambia che cosa si propone per primo. */
   function view() {
-    const lobbies = (auth.dealer?.lobbies ?? []).filter((l) => !['CLOSED', 'ARCHIVED'].includes(l.status));
-    const codeError = code.length < 4 && 'Scrivi il codice della lobby: ha da 4 a 10 lettere o cifre.';
-    const nameError = nickname.trim().length < 2 && 'Scrivi il tuo nome: almeno 2 caratteri.';
+    const pc = isPc();
     return h(
       'main',
-      { class: 'narrow' },
+      { class: 'home' },
       h(
         'header',
-        { class: 'hero' },
+        { class: 'hero felt' },
+        h(
+          'div',
+          null,
+          h('h1', null, 'Fiches'),
+          h(
+            'p',
+            { class: 'muted' },
+            'Le fiches del tavolo, sul telefono.',
+          ),
+          // Chi è già seduto a un tavolo trova pieno "Torna al tavolo": il pulsante pieno è uno solo
+          pc ? createButton({ variant: auth.device ? 'secondary' : 'primary' }) : null,
+        ),
         h(
           'div',
           { class: 'hero-chips', 'aria-hidden': 'true' },
-          BRAND_CHIPS.map((d) => chip(d, 52)),
+          BRAND_CHIPS.map(([color, n]) => tower(Array(n).fill({ color }), 52)),
         ),
-        h('h1', null, 'Fiches'),
-        h('p', { class: 'muted' }, 'Le fiches del tavolo, sul tuo telefono.'),
       ),
+      h('div', { class: 'home-main' }, content(pc)),
+    );
+  }
+
+  function content(pc) {
+    const lobbies = (auth.dealer?.lobbies ?? []).filter((l) => !['CLOSED', 'ARCHIVED'].includes(l.status));
+    const codeError = code.length < 4 && 'Scrivi il codice della lobby: ha da 4 a 10 lettere o cifre.';
+    const nameError = nickname.trim().length < 2 && 'Scrivi il tuo nome: almeno 2 caratteri.';
+    return [
       auth.device
         ? card(
             'pad',
-            h('p', { class: 'muted' }, 'Sei seduto al tavolo come'),
-            h('p', { class: 'title' }, auth.device.nickname),
+            h('p', { class: 'muted' }, 'Sei al tavolo come ', h('span', { class: 'strong ink' }, auth.device.nickname)),
             button(
               { variant: 'primary', size: 'lg', block: true, class: 'mt', onclick: () => go('/gioca') },
               'Torna al tavolo',
@@ -65,10 +87,10 @@ export function Home() {
       lobbies.length
         ? card(
             null,
-            h('h2', { class: 'overline list-head' }, 'Lobby che gestisci'),
+            h('h2', { class: 'section card-head' }, 'Lobby che gestisci'),
             h(
               'ul',
-              { class: 'divided' },
+              { class: 'divided lobby-list' },
               lobbies.map((l) =>
                 h(
                   'li',
@@ -98,7 +120,7 @@ export function Home() {
       h(
         'form',
         {
-          class: 'stack mt-lg',
+          class: 'stack',
           onsubmit: (e) => {
             e.preventDefault();
             tried = true;
@@ -109,9 +131,8 @@ export function Home() {
         h('h2', { class: 'heading' }, 'Entra in una lobby'),
         field(
           {
-            label: 'Codice della lobby',
+            label: 'Codice',
             for: 'code',
-            hint: 'Lo trovi sullo schermo del dealer, oppure inquadra il QR code con la fotocamera.',
             error: tried && codeError,
           },
           input({
@@ -122,14 +143,13 @@ export function Home() {
             autocapitalize: 'characters',
             autocomplete: 'off',
             spellcheck: 'false',
-            placeholder: 'ES. TEXAS7',
+            placeholder: 'Es. TEXAS7',
           }),
         ),
         field(
           {
-            label: 'Il tuo nome al tavolo',
+            label: 'Il tuo nome',
             for: 'nick',
-            hint: 'Usa sempre lo stesso nome per ritrovare il tuo saldo.',
             error: tried && nameError,
           },
           input({
@@ -143,7 +163,7 @@ export function Home() {
         button(
           {
             type: 'submit',
-            variant: 'primary',
+            variant: pc ? 'secondary' : 'primary',
             size: 'lg',
             block: true,
             loading: actions.busy === 'join',
@@ -151,17 +171,14 @@ export function Home() {
           'Entra',
         ),
       ),
-      h(
-        'div',
-        { class: 'mt-lg' },
-        button({ size: 'lg', block: true, onclick: () => go('/crea') }, icon('plus', 18), 'Crea lobby'),
-      ),
+      pc ? null : createButton({ block: true }),
+      field({ label: 'Aspetto' }, themeChoice()),
       h(
         'p',
-        { class: 'legal tiny faint' },
-        'Fiches virtuali esclusivamente ludiche: nessun acquisto, conversione o riscatto in denaro.',
+        { class: 'legal small faint' },
+        'Fiches virtuali, senza valore in denaro',
       ),
-    );
+    ];
   }
   return { view, destroy: () => document.removeEventListener('visibilitychange', wake) };
 }

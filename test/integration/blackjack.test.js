@@ -110,7 +110,7 @@ describe('scelte dei giocatori', () => {
     ok(await action('Bruno', 'DOUBLE'));
     expect((await round()).phase).toBe('PLAYING');
     ok(await action('Anna', 'DOUBLE'));
-    expect((await round()).phase).toBe('SETTLEMENT'); // nessuno ha più scelte: tocca al banco da solo
+    expect((await round()).phase).toBe('SETTLEMENT'); // nessuno ha più scelte
   });
 
   it('split e raddoppio impegnano altre fiches; senza saldo vengono rifiutati', async () => {
@@ -124,8 +124,6 @@ describe('scelte dei giocatori', () => {
     expect(await total('Anna')).toMatchObject({ locked: 200 });
     ok(await action('Anna', 'DOUBLE'));
     expect(await total('Anna')).toMatchObject({ locked: 300 });
-    ok(await dealerPost('close-playing'));
-    expectError(await action('Anna', 'DOUBLE', {}, 1), 'INVALID_STATE'); // tocca al banco: troppo tardi
     ok(await dealerPost('outcome-all', { outcome: 'WIN' }));
     expect((await total('Anna')).total).toBe(1300);
     expect((await total('Bruno')).total).toBe(200);
@@ -178,9 +176,7 @@ describe('esiti e pagamenti', () => {
     expect((await handOf('Anna')).payout).toEqual({ returned: 250, profit: 150 });
     expectError(await action('Anna', 'DOUBLE'), 'INVALID_STATE');
     ok(await outcome('Carla', 'LOSS')); // ha sballato
-    expectError(await dealerPost('outcome-all', { outcome: 'WIN' }), 'INVALID_STATE'); // non tocca ancora al banco
-    ok(await dealerPost('close-playing'));
-    expect((await round()).phase).toBe('SETTLEMENT');
+    expect((await round()).phase).toBe('PLAYING');
     ok(await dealerPost('outcome-all', { outcome: 'WIN' }));
     expect((await total('Anna')).total).toBe(1150);
     expect((await total('Bruno')).total).toBe(1100);
@@ -213,7 +209,6 @@ describe('esiti e pagamenti', () => {
     await setup({}, { Anna: 1000 });
     ok(await bet('Anna', 100));
     ok(await dealerPost('close-betting'));
-    ok(await dealerPost('close-playing'));
     const results = await Promise.all([1, 2, 3].map(() => dealerPost('outcome-all', { outcome: 'WIN' })));
     expect(results.filter((r) => r.status < 300)).toHaveLength(1);
     expect((await total('Anna')).total).toBe(1100);
@@ -225,7 +220,6 @@ describe('esiti e pagamenti', () => {
     ok(await bet('Anna', 100));
     ok(await bet('Bruno', 200));
     ok(await dealerPost('close-betting'));
-    ok(await dealerPost('close-playing'));
     ok(await dealerPost('outcome-all', { outcome: 'WIN' }));
     ok(await bet('Anna', 50)); // la mano nuova è già aperta: la puntata va restituita
     expect((await dealerView(dealer, sid)).canUndoSettlement).toBe(true);

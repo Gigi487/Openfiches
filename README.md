@@ -62,9 +62,10 @@ Dietro HTTPS imposta `NODE_ENV=production`, `COOKIE_SECURE=true` e un PostgreSQL
 ## Come funziona una lobby
 
 1. **Crea lobby** (dalla home): nome, gioco, regole (con preset pronti) e codice per i giocatori (proposto, modificabile). Il dispositivo che la crea ne è l'unico dealer.
-2. **Entra** (dalla home, o con il QR code): i giocatori inseriscono codice e nome. Se il nome è già seduto al tavolo con un altro telefono, il nuovo dispositivo resta in attesa finché il dealer non lo autorizza.
-3. **Fiches a tutti**: assegna lo stesso importo a tutti i giocatori in una volta. Per un giocatore solo c'è il pulsante *Fiches* accanto al suo nome.
-4. Una lobby dimenticata si chiude da sola: dopo **30 minuti** senza attività se la partita è in corso (con un avviso 5 minuti prima), dopo **3 ore** se è sospesa o non è mai iniziata. Le puntate in corso vengono restituite.
+2. **Entra** (dalla home, o con il QR code): i giocatori inseriscono codice e nome. Se il nome è già stato usato nella lobby, da chi è seduto o da chi è uscito, il nuovo dispositivo resta in attesa finché il dealer non lo autorizza: il nome da solo non dà accesso al saldo di nessuno.
+3. **Avvia partita**: su PC, mentre si aspetta, lo schermo del dealer mostra in grande QR e codice e il pulsante per iniziare. Su telefono il QR si apre dall'icona in alto. Il codice, ovunque compaia, si copia premendolo.
+4. **Fiches a tutti**: assegna lo stesso importo a tutti i giocatori in una volta. Per un giocatore solo c'è il pulsante *Fiches* accanto al suo nome.
+5. Una lobby dimenticata si chiude da sola: dopo **30 minuti** senza attività se la partita è in corso (con un avviso 5 minuti prima), dopo **3 ore** se è sospesa o non è mai iniziata. Le puntate in corso vengono restituite.
 
 > Il dealer è riconosciuto da un cookie che dura 30 giorni (`DEALER_SESSION_HOURS`). Se cancella i dati del browser o cambia dispositivo, **non può più gestire la lobby**: si chiuderà da sola per inattività.
 
@@ -72,9 +73,9 @@ Dietro HTTPS imposta `NODE_ENV=production`, `COOKIE_SECURE=true` e un PostgreSQL
 
 1. Le puntate sono già aperte. Ogni giocatore punta dal telefono e può ritirare la puntata finché il dealer non preme **Chiudi le puntate**.
 2. **Offri assicurazione?** Se il banco mostra un asso, il dealer la offre e i giocatori scelgono. Poi il dealer dice se ha Blackjack.
-3. Il dealer serve le carte. **Carta** e **stai** si dicono a voce: il telefono serve solo a chi vuole raddoppiare, dividere o arrendersi, perché cambia la puntata. Finiti i giocatori, il dealer preme **Tocca al banco**.
-4. Il dealer segna l'esito di ogni puntata: **Incassa**, **Push**, **Paga**, oppure **BJ 3:2** per un Blackjack naturale. **Paga tutti** e **Incassa tutti** valgono per chi non ha ancora un esito.
-5. Con l'ultimo esito le fiches vengono pagate e le puntate si riaprono. Se c'è un errore: **Correggi questa mano**.
+3. Il dealer serve le carte. **Carta** e **stai** si dicono a voce: il telefono serve solo a chi vuole raddoppiare, dividere o arrendersi, perché cambia la puntata.
+4. Il dealer segna l'esito di ogni puntata, quando vuole: **Incassa**, **Push**, **Paga**, oppure **BJ 3:2** per un Blackjack naturale. **Paga tutti** e **Incassa tutti** valgono per chi non ha ancora un esito.
+5. Con l'ultimo esito le fiches vengono pagate e le puntate si riaprono. Se c'è un errore: **Correggi**.
 
 ### Il tempo nel Poker
 
@@ -98,13 +99,13 @@ I motori di gioco si provano anche da soli, senza database:
 npm run test:unit
 ```
 
-La suite avvia il server vero e gli parla via HTTP e WebSocket. Ogni file usa un proprio database temporaneo, quindi i dati di sviluppo non vengono toccati. Stato attuale: **9 file, 140 test, tutti superati**.
+La suite avvia il server vero e gli parla via HTTP e WebSocket. Ogni file usa un proprio database temporaneo, quindi i dati di sviluppo non vengono toccati. Stato attuale: **9 file, 155 test, tutti superati**.
 
 | File | Cosa verifica |
 |---|---|
 | `test/unit/poker-engine.test.js` | turni, limiti di puntata e rilancio, side pot, piatti divisi, resti indivisibili, all-in corti |
 | `test/unit/blackjack-engine.test.js` | fasi della mano, puntata ritirata, azioni consentite, split e resplit, double, assicurazione, resa, esiti uno per uno e per tutti, pagamenti 3:2, 6:5 e 1:1 |
-| `test/unit/client.test.js` | nessuna doppia operazione ripremendo dopo un errore di rete, contrasti dei colori e delle fiches |
+| `test/unit/client.test.js` | nessuna doppia operazione ripremendo dopo un errore di rete, azioni del Poker sul telefono (conferma del fold, importo del rilancio), che cosa cambia tra telefono e PC (scelta dei vincitori, attesa dei giocatori, home), esiti del Blackjack subito dopo le puntate, copia del codice, contrasti dei colori e delle fiches |
 | `test/integration/ledger.test.js` | assegnazione per denominazioni e a tutti, prelievi, rettifiche, trasferimenti, storni, doppio clic, richieste concorrenti, vincoli del database, integrità |
 | `test/integration/poker.test.js` | side pot A 100 / B 250 / C 500, divisione percentuale, mano completa, annullamenti, abbandono, torneo con eliminazioni, rebuy, classifica e premi |
 | `test/integration/blackjack.test.js` | puntate e ritiro, Blackjack naturale, assicurazione, split e double senza fiches sufficienti, pagamento e riapertura automatici, correzioni |
@@ -133,9 +134,10 @@ VANILLA/
 ├── .env.example         configurazione
 ├── public/              interfaccia, servita così com'è
 │   ├── index.html
-│   ├── css/             base (colori, tipografia), componenti, pagine
+│   ├── css/             base (colori dei due aspetti, carattere), componenti, pagine
 │   └── js/
 │       ├── dom.js       h() e patch(): disegno e aggiornamento della pagina
+│       ├── theme.js     aspetto Sera o Luce
 │       ├── ui.js        pulsanti, campi, pannelli, avvisi
 │       ├── api.js, auth.js, realtime.js, router.js
 │       ├── accessibility.js  fuoco e annunci per tastiera e lettori di schermo

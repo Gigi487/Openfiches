@@ -77,7 +77,6 @@ async function openRound(ctx) {
   ctx.notify('all', {
     kind: 'BETTING_OPEN',
     title: 'Puntate aperte',
-    message: `Mano #${number} · da ${config.minBet} a ${config.maxBet}`,
     tone: 'neutral',
   });
   return { roundId: round.id, roundNumber: number };
@@ -134,8 +133,7 @@ export async function bjPlaceBet(ctx, participantId, amount) {
     { participantId },
     {
       kind: 'BET_ACCEPTED',
-      title: 'Puntata accettata',
-      message: `${formatChips(amount)} fiches impegnate`,
+      title: `Puntata accettata: ${formatChips(amount)}`,
       tone: 'positive',
     },
   );
@@ -180,8 +178,7 @@ export async function bjAction(ctx, participantId, { handId, type, amount }) {
       { participantId },
       {
         kind: 'BET_ACCEPTED',
-        title: 'Puntata accettata',
-        message: `${res.effects[0].label}: ${formatChips(res.effects[0].amount)} fiches impegnate`,
+        title: `${res.effects[0].label}: ${formatChips(res.effects[0].amount)}`,
         tone: 'positive',
       },
     );
@@ -219,7 +216,6 @@ export async function bjOfferInsurance(ctx, offer) {
       {
         kind: 'YOUR_TURN',
         title: 'Vuoi assicurarti?',
-        message: 'Paga 2:1 se il banco ha Blackjack',
         tone: 'neutral',
       },
     );
@@ -237,7 +233,6 @@ export async function bjDeclareDealer(ctx, hasBlackjack) {
   );
 }
 
-export const bjClosePlaying = (ctx) => dealerStep(ctx, E.closePlaying);
 export const bjSetOutcome = (ctx, handId, outcome) =>
   dealerStep(ctx, (state) => E.setOutcome(state, handId, outcome));
 export const bjSetAllOutcomes = (ctx, outcome) =>
@@ -323,27 +318,14 @@ async function settle(ctx, round, state) {
   });
   if (ctx.session.status === 'RUNNING') await openRound(ctx);
   // Dopo l'annuncio delle puntate: il risultato è la notifica che il giocatore vede per ultima
-  for (const [participantId, t] of perPlayer) ctx.notify({ participantId }, resultNotice(state, t));
+  for (const [participantId, t] of perPlayer) ctx.notify({ participantId }, resultNotice(t));
 }
 
-function resultNotice(state, { wagered, returned }) {
+function resultNotice({ wagered, returned }) {
   const net = returned - wagered;
-  const hand = `Mano #${state.roundNumber}`;
-  if (net > 0)
-    return {
-      kind: 'WIN',
-      title: `Hai vinto ${formatChips(net)} fiches`,
-      message: `${hand}: ricevi ${formatChips(returned)}`,
-      tone: 'positive',
-    };
-  if (net < 0)
-    return {
-      kind: 'LOSS',
-      title: `${hand} persa`,
-      message: `${formatChips(-net)} fiches perse`,
-      tone: 'negative',
-    };
-  return { kind: 'PUSH', title: 'Pareggio', message: 'Puntata restituita', tone: 'neutral' };
+  if (net > 0) return { kind: 'WIN', title: `Hai vinto ${formatChips(net)} fiches`, tone: 'positive' };
+  if (net < 0) return { kind: 'LOSS', title: `Hai perso ${formatChips(-net)} fiches`, tone: 'negative' };
+  return { kind: 'PUSH', title: 'Pareggio: puntata restituita', tone: 'neutral' };
 }
 
 // ───────────────────────────── Correzioni ─────────────────────────────

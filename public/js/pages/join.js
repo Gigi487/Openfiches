@@ -49,9 +49,8 @@ export function Join(code) {
       { class: 'stack mt-lg', onsubmit: enter },
       field(
         {
-          label: 'Il tuo nome al tavolo',
+          label: 'Il tuo nome',
           for: 'nick',
-          hint: 'Da 2 a 24 caratteri: lettere, numeri, spazi. Usa sempre lo stesso nome per ritrovare il tuo saldo.',
           error,
         },
         input({
@@ -63,7 +62,6 @@ export function Join(code) {
           autofocus: true,
         }),
       ),
-      info.requireApproval ? h('p', { class: 'muted' }, 'Il dealer dovrà approvare il tuo ingresso.') : null,
       button(
         {
           type: 'submit',
@@ -84,22 +82,18 @@ export function Join(code) {
         h(
           'div',
           { class: 'row wrap' },
-          badge('brass', GAME_LABELS[info.gameType]),
-          badge(statusTone(info.status), SESSION_STATUS_LABELS[info.status]),
+          badge('accent', GAME_LABELS[info.gameType]),
+          // Lo stato si dice solo quando cambia qualcosa per chi entra
+          ['WAITING', 'RUNNING'].includes(info.status) ? null : badge(statusTone(info.status), SESSION_STATUS_LABELS[info.status]),
           info.isPrivate ? badge('neutral', icon('lock', 14), 'Privata') : null,
         ),
         h('h1', { class: 'mt' }, info.tableName),
-        h(
-          'p',
-          { class: 'muted' },
-          `Dealer: ${info.dealerName} · Codice `,
-          h('span', { class: 'num strong ink code-inline' }, info.code),
-        ),
+        h('p', { class: 'muted' }, `Dealer: ${info.dealerName}`),
       ),
       closed
-        ? h('p', { class: 'muted mt-lg' }, 'Questa lobby è conclusa: non è più possibile entrare.')
+        ? h('p', { class: 'muted mt-lg' }, 'Non è più possibile entrare.')
         : info.status === 'DRAFT'
-          ? h('p', { class: 'muted mt-lg' }, 'Il dealer non ha ancora aperto la lobby. Riprova tra poco.')
+          ? h('p', { class: 'muted mt-lg' }, 'Il dealer non ha ancora aperto la lobby.')
           : form(),
     ];
   }
@@ -115,12 +109,7 @@ export function Join(code) {
         lookupError
           ? card(
               'pad-lg',
-              h('h1', null, 'Lobby non trovata'),
-              h(
-                'p',
-                { class: 'muted' },
-                `${lookupError}. Controlla il codice con il dealer e riprova.`.replace('..', '.'),
-              ),
+              h('h1', null, lookupError),
               button({ class: 'mt', onclick: () => go('/') }, 'Inserisci un altro codice'),
             )
           : null,

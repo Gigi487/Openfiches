@@ -128,9 +128,8 @@ export async function startPokerHand(ctx) {
   await ctx.tx.sessions.update({ id: ctx.session.id }, { roundCounter: number, runtime: runtime });
   await ctx.audit('POKER_HAND_START', { number, players: players.length, blinds });
   ctx.notify('all', {
-    kind: 'INFO',
+    kind: 'TABLE_STEP',
     title: `Mano #${number}`,
-    message: `Bui ${blinds.smallBlind}/${blinds.bigBlind}${blinds.ante ? ` · ante ${blinds.ante}` : ''}`,
     tone: 'neutral',
   });
   notifyTurn(ctx, hand);
@@ -160,8 +159,7 @@ export async function pokerAction(ctx, participantId, action) {
       { participantId },
       {
         kind: 'BET_ACCEPTED',
-        title: 'Puntata accettata',
-        message: `${POKER_ACTION_LABELS[seat.lastAction?.type ?? 'BET'] ?? seat.lastAction?.type}: ${formatChips(effects[0].amount)} fiches impegnate`,
+        title: `${POKER_ACTION_LABELS[seat.lastAction?.type ?? 'BET'] ?? seat.lastAction?.type}: ${formatChips(effects[0].amount)}`,
         tone: 'positive',
       },
     );
@@ -189,7 +187,7 @@ export async function pokerAdvance(ctx, opts = {}) {
   await save(ctx, round, state, before);
   await ctx.audit('POKER_ADVANCE', { street: hand.street });
   ctx.notify('all', {
-    kind: 'INFO',
+    kind: 'TABLE_STEP',
     title: hand.street === 'SHOWDOWN' ? 'Showdown' : `Si passa al ${hand.street.toLowerCase()}`,
     tone: 'neutral',
   });
@@ -325,8 +323,7 @@ async function settleRound(ctx, round, state, decisions) {
         { participantId: p.participantId },
         {
           kind: 'WIN',
-          title: `Hai vinto ${formatChips(p.won)} fiches`,
-          message: `Mano #${hand.handNumber} · risultato +${formatChips(p.net)}`,
+          title: `Hai vinto ${formatChips(p.net)} fiches`,
           tone: 'positive',
         },
       );
@@ -335,8 +332,7 @@ async function settleRound(ctx, round, state, decisions) {
         { participantId: p.participantId },
         {
           kind: 'LOSS',
-          title: `Mano #${hand.handNumber} persa`,
-          message: `${formatChips(-p.net)} fiches perse`,
+          title: `Hai perso ${formatChips(-p.net)} fiches`,
           tone: 'negative',
         },
       );

@@ -1,48 +1,111 @@
 /*
-  Token di design — "panno verde in sala poco illuminata".
-  Contrasti misurati (WCAG) su fondo base #0B1410 / superficie raised-2 #1A2B23:
-    ink    #ECEFEA  16.1 / 12.8   testo principale
-    ink-2  #A3B1A8   8.4 /  6.7   testo secondario
-    ink-3  #95A39B   7.1 /  5.7   didascalie (≥ 4.5:1 su ogni superficie)
-    brass  #D9B45A   9.5 /  7.5   azione principale (testo #1A1405 su brass: 9.3:1)
-    win    #5BD69A  10.3 /  8.2   vincite / esiti positivi
-    loss   #F78A8A   8.0 /  6.3   perdite / azioni distruttive
-    info   #7CB7FF   9.0 /  7.1   informazioni
-    warn   #F2B544  10.2 /  8.1   attese, sospensioni
-  Sul panno i riflessi schiariscono il fondo: lì i testi secondari usano toni più chiari (vedi .felt).
-  Ogni testo è almeno 4.5:1, ogni bordo che serve a riconoscere un campo almeno 3:1.
-  Le dimensioni del testo si scrivono calc(15rem / 16) = 15px: così seguono quella scelta nel browser.
-  Un colore = un significato: brass solo per l'azione principale, mai su azioni distruttive.
-*/
-:root {
-  --base: #0b1410;
-  --raised: #13201a;
-  --raised-2: #1a2b23;
-  --raised-3: #233830;
-  --felt: #0e3b2c;
-  --line: rgb(236 239 234 / 0.1);
-  --line-strong: rgb(236 239 234 / 0.2);
-  --field-line: #7d8b83;
-  --hover: rgb(255 255 255 / 0.05);
-  --well: rgb(11 20 16 / 0.6);
-  --ink: #ecefea;
-  --ink-2: #a3b1a8;
-  --ink-3: #95a39b;
-  --brass: #d9b45a;
-  --brass-hover: #e6c477;
-  --brass-ink: #1a1405;
-  --win: #5bd69a;
-  --loss: #f78a8a;
-  --info: #7cb7ff;
-  --warn: #f2b544;
+  FICHES — uno strumento di lavoro attorno a un tavolo.
+  Tre regole tengono insieme tutta l'interfaccia:
+    1. L'ottanio è il tavolo: ci sta sopra solo la partita (la mano, o l'attesa di chi deve sedersi) e, nella home,
+       il nome dell'app con "Crea lobby" su PC.
+    2. Tutto il resto è grigio neutro, diviso da linee sottili. I colori vivi sono quelli delle fiches vere.
+    3. Il pulsante pieno (--action) è uno solo per volta: la prossima cosa da fare.
+  Ambra (--accent) = fiches impegnate e turno. Verde/rosso = vinto/perso, sempre insieme a un segno o a una parola.
 
-  --font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --font-display:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  Due aspetti: "sera" (scuro, predefinito) e "luce" (chiaro). Li sceglie js/theme.js.
+  Cambiano SOLO i colori: misure, spazi e posizioni sono identici (lo controlla lo stesso test dei contrasti).
+  test/unit/client.test.js controlla i contrasti di tutti i colori qui sotto: testi 4.5:1, bordi dei campi 3:1.
+  Le dimensioni del testo si scrivono calc(15rem / 16) = 15px: così seguono quella scelta nel browser.
+*/
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('instrument-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  /* Tutto tranne il punto a metà altezza (·): in questo carattere toglie lo spazio attorno a sé */
+  unicode-range: U+0-B6, U+B8-FFFF;
+}
+
+/* ── Sera ── */
+:root {
+  color-scheme: dark;
+  --base: #111213;
+  --raised: #1a1c1e;
+  --raised-2: #232628;
+  --raised-3: #2f3336;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --field-line: #7d848a;
+  --ink: #f1f3f4;
+  --ink-2: #bcc2c7;
+  --ink-3: #9aa1a7;
+  --action: #f1f3f4;
+  --action-hover: #ffffff;
+  --action-ink: #16181a;
+  --accent: #e8bd6a;
+  --win: #7ed3a0;
+  --loss: #fb9e96;
+  --info: #98c0ee;
+  --warn: #f3ae78;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* ── Luce ── */
+:root[data-theme='luce'] {
+  color-scheme: light;
+  --base: #f4f5f6;
+  --raised: #ffffff;
+  --raised-2: #eceeef;
+  --raised-3: #e0e3e5;
+  --line: rgb(18 24 28 / 0.13);
+  --line-strong: rgb(18 24 28 / 0.24);
+  --field-line: #737a80;
+  --ink: #16191b;
+  --ink-2: #474d52;
+  --ink-3: #596066;
+  --action: #0f4a52;
+  --action-hover: #17616b;
+  --action-ink: #ffffff;
+  --accent: #7a4800;
+  --win: #0a6437;
+  --loss: #ab1f2c;
+  --info: #1b5495;
+  --warn: #8c3d00;
+  --shadow: 0 1px 2px rgb(18 24 28 / 0.1), 0 8px 24px rgb(18 24 28 / 0.12);
+}
+
+/* ── Il tavolo: uguale nei due aspetti. Chi sta sopra al panno usa questi colori. ── */
+:root {
+  --felt: #0f3b41;
+  --felt-deep: #0a2b30;
+  --pad: 20px; /* margine interno dei riquadri: 16px sui telefoni */
+}
+@media (max-width: 639.98px) {
+  :root {
+    --pad: 16px;
+  }
+}
+.felt {
+  color-scheme: dark;
+  --raised-3: rgb(0 0 0 / 0.28);
+  --line: rgb(226 246 248 / 0.14);
+  --line-strong: rgb(226 246 248 / 0.3);
+  --field-line: #8fb0b4;
+  --ink: #f2f8f8;
+  --ink-2: #c6d9db;
+  --ink-3: #a9c1c4;
+  --action: #f2f8f8;
+  --action-hover: #ffffff;
+  --action-ink: #0a2b30;
+  --accent: #ffcf75;
+  --win: #a4ebbd;
+  --loss: #ffc7c1;
+  --info: #c4defb;
+  --warn: #ffcaa0;
+  color: var(--ink);
+}
+
+:root {
+  --font: 'Instrument Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Curve decise: partono subito e si posano piano */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 *,
@@ -55,19 +118,18 @@
   padding: 0;
 }
 html {
-  color-scheme: dark;
   background: var(--base);
   /* Spostandosi con Tab l'elemento non finisce mai sotto le barre fisse */
-  scroll-padding-block: 88px 104px;
+  scroll-padding-block: 11rem 13rem;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
 body {
   min-height: 100dvh;
-  background: radial-gradient(120% 80% at 50% -10%, rgb(14 59 44 / 0.55), transparent 60%), var(--base);
+  background: var(--base);
   color: var(--ink);
-  font: 400 calc(15rem / 16) / 1.45 var(--font);
+  font: 400 calc(16rem / 16) / 1.45 var(--font);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
 }
@@ -98,9 +160,11 @@ select {
   /* 16px evita lo zoom automatico di iOS sui campi */
   font: 400 calc(16rem / 16) / 1.45 var(--font);
   color: inherit;
+  caret-color: var(--accent);
 }
 input::placeholder {
   color: var(--ink-3);
+  opacity: 1;
 }
 fieldset {
   border: 0;
@@ -117,9 +181,8 @@ th {
 summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   color: var(--ink-2);
-  font-size: calc(14rem / 16);
   font-weight: 500;
   cursor: pointer;
 }
@@ -127,11 +190,11 @@ summary::before {
   content: '';
   width: 7px;
   height: 7px;
-  margin: 0 10px 0 2px;
+  margin: 0 12px 0 3px;
   border: solid currentColor;
-  border-width: 0 1.75px 1.75px 0;
+  border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
-  transition: transform 150ms var(--ease);
+  transition: transform 160ms var(--ease-out);
 }
 summary::-webkit-details-marker {
   display: none;
@@ -139,13 +202,22 @@ summary::-webkit-details-marker {
 details[open] > summary::before {
   transform: rotate(45deg);
 }
+/* Fuoco: due anelli, chiaro e scuro, così si vede su qualunque fondo */
 :focus-visible {
-  outline: 2px solid var(--brass);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
   border-radius: 6px;
 }
+/* Riquadro che riceve il fuoco quando il pulsante premuto sparisce: basta un contorno leggero */
+:is(.pane, main, section):focus-visible {
+  outline: 2px solid var(--field-line);
+}
 ::selection {
-  background: rgb(217 180 90 / 0.35);
+  background: var(--felt);
+  color: #f2f8f8;
+}
+* {
+  scrollbar-color: var(--field-line) transparent;
 }
 [hidden] {
   display: none;
@@ -157,35 +229,29 @@ h3 {
   font: inherit;
 }
 h1 {
-  font: 700 calc(24rem / 16) / 1.2 var(--font-display);
+  font: 600 calc(24rem / 16) / 1.2 var(--font);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .section {
-  font-size: calc(15rem / 16);
+  font-size: calc(17rem / 16);
   font-weight: 600;
+  line-height: 1.3;
 }
 .title {
   font-size: calc(17rem / 16);
   font-weight: 600;
 }
 .heading {
-  font: 700 calc(20rem / 16) / 1.3 var(--font-display);
-}
-.overline {
-  font-size: calc(13rem / 16);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.overline:not(.warn) {
-  color: var(--ink-3);
+  font: 600 calc(20rem / 16) / 1.3 var(--font);
+  letter-spacing: -0.01em;
 }
 .small {
-  font-size: calc(13rem / 16);
+  font-size: calc(14rem / 16);
 }
 .tiny {
-  font-size: calc(12rem / 16);
+  font-size: calc(13rem / 16);
 }
 .medium {
   font-weight: 500;
@@ -202,8 +268,8 @@ h1 {
 .faint {
   color: var(--ink-3);
 }
-.brass {
-  color: var(--brass);
+.accent {
+  color: var(--accent);
 }
 .win {
   color: var(--win);
@@ -219,31 +285,37 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 .amount {
-  font: 700 calc(44rem / 16) / 1 var(--font-display);
+  font: 600 calc(44rem / 16) / 1 var(--font);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere; /* importi enormi con testo ingrandito: a capo, mai fuori dallo schermo */
 }
 .pot {
-  font: 700 calc(28rem / 16) / 1.1 var(--font-display);
+  font: 600 calc(26rem / 16) / 1.1 var(--font);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
 }
 .phase {
-  font: 700 calc(24rem / 16) / 1.2 var(--font-display);
+  font: 600 calc(24rem / 16) / 1.2 var(--font);
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 .code-inline {
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .code-text {
-  letter-spacing: 0.2em;
+  letter-spacing: 0.16em;
 }
 .code-text::placeholder {
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 .code-huge {
   font-size: calc(38rem / 16);
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  margin-right: -0.2em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
   overflow-wrap: anywhere;
 }
 .right {
@@ -268,17 +340,18 @@ h1 {
   top: 8px;
   left: 8px;
   z-index: 50;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--brass);
-  color: var(--brass-ink);
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: #f2f8f8;
+  color: #0a2b30;
   font-weight: 600;
 }
 .skip-link:not(:focus) {
   transform: translateY(-200%);
 }
 .skip-link:focus-visible {
-  outline-color: var(--ink);
+  outline-color: #0a2b30;
+  outline-offset: -6px;
 }
 
 /* ── Disposizione ── */
@@ -294,10 +367,13 @@ h1 {
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .wrap {
   flex-wrap: wrap;
+}
+.nowrap {
+  white-space: nowrap;
 }
 .tight {
   gap: 6px;
@@ -323,11 +399,10 @@ h1 {
 }
 .grid-2,
 .grid-3,
-.grid-4,
 .stats-3,
 .stats-5 {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .grid-3,
@@ -335,36 +410,36 @@ h1 {
 .stats-5 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.grid-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+span.block {
+  display: block;
 }
 .mt-sm {
   margin-top: 8px;
 }
 .mt {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .stack > .mt,
 .stack-sm > .mt {
   margin-top: 0;
 }
 .mt-lg {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 .pad {
-  padding: 16px;
+  padding: var(--pad);
 }
 .pad-sm {
-  padding: 12px;
+  padding: 14px;
 }
 .pad-lg {
-  padding: 20px;
+  padding: 24px var(--pad);
 }
 .pad-x {
-  padding-inline: 16px;
+  padding-inline: var(--pad);
 }
 .pad-y {
-  padding-block: 12px;
+  padding-block: 16px;
 }
 .divided > * + * {
   border-top: 1px solid var(--line);
@@ -375,69 +450,48 @@ h1 {
 }
 /* Chi ha passato o non è più al tavolo: attenuato ma ancora leggibile (lo dice comunque un'etichetta) */
 .dim {
-  opacity: 0.87;
+  opacity: 0.88;
 }
 
-/* ── Movimento ── */
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes chip-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-@keyframes pulse-soft {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(217 180 90 / 0.45);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgb(217 180 90 / 0);
-  }
-}
+/* ── Movimento ──
+   Ogni animazione dice qualcosa: hai premuto, è arrivato, se ne va. Solo transform e opacity, sotto i 300 ms
+   (finestre e notifiche un po' di più). Ciò che si usa di continuo — schede, tabelle, importi scritti — non si anima. */
 @keyframes spin {
   to {
     transform: rotate(1turn);
   }
 }
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* Movimento ridotto: resta la dissolvenza, spariscono spostamenti e rotazioni */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after,
   ::backdrop {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-delay: 0s !important;
+  }
+  .btn:active,
+  .chip-btn:active {
+    transform: none !important;
+  }
+  .spinner {
+    animation: breathe 1.6s ease infinite !important;
   }
 }
 
 /* Contrasto aumentato: testi secondari e bordi più marcati */
 @media (prefers-contrast: more) {
-  :root {
-    --ink-2: #cbd5ce;
-    --ink-3: #aebbb3;
-    --line: rgb(236 239 234 / 0.3);
-    --line-strong: rgb(236 239 234 / 0.5);
-    --field-line: #cbd5ce;
-  }
-}
-
-/* Le barre fisse lasciano intravedere il contenuto, salvo diversa preferenza */
-.glass {
-  background: rgb(11 20 16 / 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass {
-    background: var(--raised);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  :root:root,
+  .felt {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+    --line: var(--ink-2);
+    --line-strong: var(--ink);
+    --field-line: var(--ink);
   }
 }

@@ -71,7 +71,7 @@ Tutte le rotte tranne `lookup` e `join` richiedono il cookie `fiches_device`. Un
 | Metodo | Percorso | Corpo / query | Descrizione |
 |---|---|---|---|
 | GET | `/lookup/:code` | | informazioni pubbliche della lobby: nome, gioco, stato, se serve l'approvazione, nome del dealer |
-| POST | `/join` | `{ code, nickname }` | entra nella lobby o rientra. Risponde `{ participantId, sessionId, participantStatus, deviceStatus, message }`. Stesso dispositivo: nessun nuovo accesso. Nome di chi era uscito: rientra con il suo saldo. Nome già seduto con un altro dispositivo: `deviceStatus: "PENDING"`, decide il dealer. |
+| POST | `/join` | `{ code, nickname }` | entra nella lobby o rientra. Risponde `{ participantId, sessionId, participantStatus, deviceStatus, message }`. Stesso dispositivo: nessun nuovo accesso. Nome già usato nella lobby, da chi è seduto con un altro dispositivo o da chi era uscito: `deviceStatus: "PENDING"`, decide il dealer (`/devices/:authId/…`). |
 | GET | `/state` | | vista completa del giocatore (la stessa inviata con `player:view`) o `{ pending: true }` |
 | GET | `/history` | `limit≤200`, `before` (seq) | i propri movimenti, dal più recente |
 | GET | `/results` | | i propri risultati mano per mano |
@@ -146,13 +146,12 @@ Richiedono che il dispositivo gestisca la lobby `:id` (`fiches_dealer` + autoriz
 | POST | `/:id/bj/offer-insurance` | `{ offer }` | risposta a «Offri assicurazione?» (solo se prevista dalle regole) |
 | POST | `/:id/bj/close-insurance` | | non aspetta chi non ha ancora scelto: resta senza assicurazione |
 | POST | `/:id/bj/dealer-blackjack` | `{ hasBlackjack }` | il banco ha Blackjack? Se sì l'assicurazione viene pagata 2:1 e la mano passa agli esiti |
-| POST | `/:id/bj/close-playing` | | «Tocca al banco»: da qui i giocatori non possono più raddoppiare, dividere o arrendersi |
 | POST | `/:id/bj/outcome` | `{ handId, outcome: WIN\|LOSS\|PUSH\|BLACKJACK\|SURRENDER\|null }` | esito di una puntata (`null` lo toglie). Con l'ultimo esito la mano viene pagata e le puntate si riaprono |
-| POST | `/:id/bj/outcome-all` | `{ outcome: WIN\|LOSS }` | «Paga tutti» o «Incassa tutti»: vale per chi non ha ancora un esito |
+| POST | `/:id/bj/outcome-all` | `{ outcome: WIN\|LOSS }` | «Paga tutti» o «Incassa tutti»: vale per chi non ha ancora un esito, subito dopo la chiusura delle puntate. Paga e riapre le puntate |
 | POST | `/:id/bj/settle` | | conferma i pagamenti di una mano riaperta per correggerla |
 | POST | `/:id/bj/void` | `{ reason }` | annulla la mano e rimborsa |
 | POST | `/:id/bj/undo-action` | `{ reason }` | annulla l'ultima azione registrata |
-| POST | `/:id/bj/undo-settlement` | `{ reason }` | «Correggi questa mano»: storna i pagamenti dell'ultima mano e la riapre |
+| POST | `/:id/bj/undo-settlement` | `{ reason }` | «Correggi»: storna i pagamenti dell'ultima mano e la riapre |
 
 Non esistono rotte con cui il dealer possa puntare o scegliere al posto di un giocatore.
 

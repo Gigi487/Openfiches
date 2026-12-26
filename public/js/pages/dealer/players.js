@@ -4,7 +4,7 @@ import { api, send } from '../../api.js';
 import { chipPicker, chipTotal } from '../../components/chip.js';
 import { ledgerRow } from '../../components/ledger.js';
 import { cx, h, refresh, watcher } from '../../dom.js';
-import { chips, dateTime, signed } from '../../format.js';
+import { chips, dateTime, deviceName, signed } from '../../format.js';
 import { icon } from '../../icons.js';
 import {
   abbr,
@@ -34,7 +34,7 @@ export const askReverse = (confirm, v, entry) =>
     confirmLabel: 'Registra storno',
     requireReason: true,
     success: 'Storno registrato',
-    text: `Viene registrata un’operazione opposta a “${entry.description}”${entry.nickname ? ` di ${entry.nickname}` : ''}. Il movimento originale resta nello storico, marcato come stornato.`,
+    text: `“${entry.description}”${entry.nickname ? ` di ${entry.nickname}` : ''}: le fiches tornano com’erano.`,
     onConfirm: (reason) =>
       send(`/sessions/${v.id}/ledger/reverse`, { operationId: entry.operationId, reason }),
   });
@@ -63,7 +63,7 @@ export function createPlayersPanel({ onOpen, onChips }) {
     return h(
       'div',
       { class: 'requests', role: 'region', 'aria-label': 'Richieste da approvare' },
-      h('h3', { class: 'overline warn' }, 'Da approvare'),
+      h('h3', { class: 'section' }, 'Da approvare'),
       h(
         'ul',
         { class: 'stack-sm' },
@@ -95,16 +95,23 @@ export function createPlayersPanel({ onOpen, onChips }) {
             ),
           ),
         ),
-        v.pendingDevices.map((d) =>
-          h(
+        v.pendingDevices.map((d) => {
+          // Il posto richiesto esiste già, con il suo saldo: il dealer deve sapere che cosa sta consegnando
+          const p = v.participants.find((x) => x.id === d.participantId);
+          const returning = p?.status === 'LEFT';
+          return h(
             'li',
             { key: d.authSessionId, class: 'row wrap between' },
             h(
               'span',
-              { class: 'grow' },
+              { class: 'request-text' },
               h('span', { class: 'medium' }, d.nickname),
-              h('span', { class: 'muted' }, ' da un nuovo dispositivo'),
-              h('span', { class: 'tiny faint' }, ` · ${d.userAgent ?? 'dispositivo sconosciuto'}`),
+              h('span', { class: 'muted' }, returning ? ' vuole rientrare' : ' da un nuovo dispositivo'),
+              h('span', { class: 'num' }, ` · saldo ${chips(p?.balances.total ?? 0)}`),
+              p?.connected
+                ? h('span', { class: 'small warn block' }, 'Ancora collegato dall’altro telefono')
+                : null,
+              h('span', { class: 'small muted block' }, deviceName(d.userAgent)),
             ),
             h(
               'span',
@@ -116,18 +123,18 @@ export function createPlayersPanel({ onOpen, onChips }) {
               ),
               act(
                 `${base}/devices/${d.authSessionId}/approve`,
-                { variant: 'positive', 'aria-label': `Sposta qui ${d.nickname}` },
-                'Sposta qui',
+                { variant: 'positive', 'aria-label': `${returning ? 'Fai rientrare' : 'Sposta qui'} ${d.nickname}` },
+                returning ? 'Fai rientrare' : 'Sposta qui',
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
       v.pendingDevices.length
         ? h(
             'p',
-            { class: 'tiny faint mt' },
-            'Approvando, il giocatore continua dal nuovo dispositivo e quello precedente viene scollegato.',
+            { class: 'small muted mt' },
+            'Controlla chi ha il telefono in mano: userà quel saldo.',
           )
         : null,
     );
@@ -135,13 +142,11 @@ export function createPlayersPanel({ onOpen, onChips }) {
 
   function row(v, p) {
     const active = p.status === 'ACTIVE';
-    const state = !active
-      ? PARTICIPANT_STATUS_LABELS[p.status]
-      : p.sittingOut
-        ? 'Salta le mani'
-        : p.connected
-          ? 'Collegato'
-          : 'Non collegato';
+    // Chi è al suo posto e collegato non ha bisogno di una riga in più
+    const state = [
+      !active ? PARTICIPANT_STATUS_LABELS[p.status] : p.sittingOut ? 'Salta le mani' : !p.connected && 'Non collegato',
+      p.finishPosition && `${p.finishPosition}º`,
+    ].filter(Boolean);
     return h(
       'li',
       { key: p.id, class: cx('player-row', !active && 'dim') },
@@ -156,22 +161,16 @@ export function createPlayersPanel({ onOpen, onChips }) {
             'span',
             { class: 'row tight' },
             h('span', { class: cx('dot', p.connected ? 'dot-online' : 'dot-off'), 'aria-hidden': 'true' }),
-            h('span', { class: 'medium' }, p.nickname),
+            h('span', { class: 'strong' }, p.nickname),
           ),
-          h('span', { class: 'tiny faint' }, state, p.finishPosition ? ` · ${p.finishPosition}º` : null),
+          state.length ? h('span', { class: 'small faint' }, state.join(' · ')) : null,
         ),
         h(
           'span',
           { class: 'right' },
           h('span', { class: 'num strong' }, chips(p.balances.total)),
-          h(
-            'span',
-            { class: 'num tiny faint' },
-            `${chips(p.balances.available)} `,
-            abbr('disp.', 'disponibili'),
-          ),
           p.balances.locked
-            ? h('span', { class: 'num tiny brass' }, `${chips(p.balances.locked)} `, abbr('imp.', 'impegnate'))
+            ? h('span', { class: 'num small accent' }, `${chips(p.balances.locked)} `, abbr('imp.', 'impegnate'))
             : null,
         ),
       ),
@@ -186,7 +185,7 @@ export function createPlayersPanel({ onOpen, onChips }) {
   }
 
   return {
-    view(v) {
+    view(v, tabbed) {
       const seated = v.participants.filter((p) => p.status !== 'REJECTED' && p.status !== 'PENDING');
       const active = seated.filter((p) => p.status === 'ACTIVE');
       const gone = seated.filter((p) => p.status !== 'ACTIVE');
@@ -196,14 +195,20 @@ export function createPlayersPanel({ onOpen, onChips }) {
           'div',
           { class: 'card-head row between' },
           h(
-            'h2',
-            { class: 'section' },
-            'Giocatori ',
-            h('span', { class: 'num muted' }, `· ${active.length}`),
+            'div',
+            null,
+            h(
+              'h2',
+              { class: cx('section', tabbed && 'sr-only') },
+              'Giocatori ',
+              h('span', { class: 'num muted' }, `· ${active.length}`),
+            ),
+            // La somma, da confrontare con le fiches vere
+            seated.length ? h('p', { class: 'muted' }, 'Totale ', h('span', { class: 'num strong ink' }, chips(v.totalInPlay))) : null,
           ),
           isClosed(v) || !active.length
             ? null
-            : button({ size: 'sm', onclick: () => onChips() }, icon('coins', 16), 'Fiches a tutti'),
+            : button({ size: 'sm', class: 'push', onclick: () => onChips() }, icon('coins', 16), 'Fiches a tutti'),
         ),
         requests(v),
         seated.length
@@ -212,16 +217,22 @@ export function createPlayersPanel({ onOpen, onChips }) {
               { class: 'divided' },
               [...active, ...gone].map((p) => row(v, p)),
             )
-          : empty(
-              'Nessun giocatore al tavolo',
-              `Condividi il codice ${v.code} o il QR code: ognuno entra dal proprio telefono.`,
-            ),
+          : empty('Nessun giocatore'),
       );
     },
   };
 }
 
 // ───────────────────────────── Operazioni sulle fiches ─────────────────────────────
+
+/** Il saldo di un giocatore. Quanto è impegnato e quanto resta si dice solo a mano in corso. */
+const balance = (b) =>
+  h(
+    'div',
+    { class: 'stats-3 well' },
+    stat('Totale', chips(b.total)),
+    b.locked ? [stat('Disponibili', chips(b.available)), stat('Impegnate', chips(b.locked), 'accent')] : null,
+  );
 
 const KIND_LABELS = {
   BUY_IN: 'Iniziali',
@@ -318,17 +329,13 @@ export function createChipsSheet() {
           options: kinds.map((k) => [k, KIND_LABELS[k], closedKind(k)]),
         }),
       ),
+      // Rebuy e add-on hanno l'importo del regolamento: si legge sul pulsante
       v.tournament && fixed[f.kind]
-        ? h(
-            'p',
-            { class: 'muted' },
-            `Importo fissato dal regolamento del torneo: ${chips(fixed[f.kind])} fiches.`,
-          )
+        ? null
         : [
             toggle({
               id: 'by-chips',
               label: 'Componi per fiches',
-              description: 'Indica quante fiches di ogni taglio consegni',
               checked: f.byChips,
               onChange: (on) => (f.byChips = on),
             }),
@@ -373,16 +380,14 @@ export function createChipsSheet() {
   const noteField = (required) =>
     field(
       {
-        label: required ? 'Motivo (obbligatorio)' : 'Nota (facoltativa)',
+        label: required ? 'Motivo (almeno 3 caratteri)' : 'Nota (facoltativa)',
         for: 'chips-reason',
-        hint: required ? 'Almeno 3 caratteri: poi si può confermare.' : null,
       },
       input({
         id: 'chips-reason',
         value: f.reason,
         onInput: (s) => (f.reason = s),
         maxlength: 300,
-        placeholder: required ? 'Es. conteggio errato a fine mano' : '',
       }),
     );
 
@@ -415,7 +420,7 @@ export function createChipsSheet() {
         h(
           'p',
           { class: 'muted' },
-          `${players.map((p) => p.nickname).join(', ')}: ${chips(value * players.length)} fiches in tutto.`,
+          `${players.length === 1 ? '1 giocatore' : `${players.length} giocatori`} · ${chips(value * players.length)} in tutto`,
         ),
         creditForm(v),
         noteField(false),
@@ -468,13 +473,7 @@ export function createChipsSheet() {
       h(
         'div',
         { class: 'stack' },
-        h(
-          'div',
-          { class: 'stats-3 well center' },
-          stat('Totale', chips(p.balances.total)),
-          stat('Disponibili', chips(available)),
-          stat('Impegnate', chips(p.balances.locked)),
-        ),
+        balance(p.balances),
         segmented({
           label: 'Operazione',
           value: mode,
@@ -508,11 +507,6 @@ export function createChipsSheet() {
                   ],
                 }),
                 amountField({ max: f.sign === '-' ? available : undefined }),
-                h(
-                  'p',
-                  { class: 'small faint' },
-                  'La rettifica corregge un errore di conteggio. Per annullare un’operazione precisa usa “Storna” nello storico.',
-                ),
               ]
             : null,
           mode === 'transfer'
@@ -577,31 +571,18 @@ export function createPlayerSheet({ confirm, onChips }) {
       destructive: true,
       requireReason: true,
       success: 'Giocatore rimosso',
-      text: 'Il dispositivo viene scollegato. Le fiches restano registrate a suo nome e compaiono nel riepilogo; una mano in corso viene abbandonata.',
+      text: 'Una mano in corso viene abbandonata. Il saldo resta nel riepilogo.',
       onConfirm: async (reason) => {
         await send(`/sessions/${v.id}/participants/${p.id}/remove`, { reason });
         close();
       },
     });
 
-  function pendingActions(v, p) {
-    const hands = v.blackjack?.hands.filter((x) => x.participantId === p.id) ?? [];
-    const isTurn = v.poker?.toActParticipantId === p.id;
-    if (!isTurn && !hands.length) return null;
-    return h(
-      'div',
-      { class: 'note note-brass' },
-      isTurn
-        ? h('p', null, 'È il suo turno di gioco.')
-        : h('p', { class: 'num' }, `In gioco: ${hands.map((x) => chips(x.bet)).join(' + ')}`),
-    );
-  }
-
   function controls(v, p) {
     const base = `/sessions/${v.id}/participants/${p.id}`;
     return h(
       'div',
-      { class: 'row wrap' },
+      { class: 'row wrap fill' },
       button({ variant: 'primary', onclick: () => (close(), onChips(p.id)) }, 'Gestisci fiches'),
       button(
         {
@@ -639,14 +620,13 @@ export function createPlayerSheet({ confirm, onChips }) {
       'div',
       { class: 'stats-5' },
       stat('Ricevute', chips(t.received)),
-      stat('Ritirate', chips(t.withdrawn)),
+      t.withdrawn ? stat('Ritirate', chips(t.withdrawn)) : null,
       stat('Puntate', chips(t.wagered)),
       stat('Vinte', chips(t.won)),
       stat('Perse', chips(t.lost)),
-      stat('Rettifiche', signed(t.adjustments)),
-      stat('Trasferimenti', signed(t.transfers)),
-      stat('Mani', t.hands),
-      stat('Mani vinte', t.handsWon),
+      t.adjustments ? stat('Rettifiche', signed(t.adjustments)) : null,
+      t.transfers ? stat('Trasferimenti', signed(t.transfers)) : null,
+      stat('Mani vinte', `${t.handsWon} su ${t.hands}`),
       stat('Risultato', signed(t.net), t.net > 0 ? 'win' : t.net < 0 ? 'loss' : null),
     );
 
@@ -669,21 +649,14 @@ export function createPlayerSheet({ confirm, onChips }) {
           h(
             'div',
             { class: 'row wrap' },
-            badge(p.status === 'ACTIVE' ? 'positive' : 'neutral', PARTICIPANT_STATUS_LABELS[p.status]),
+            p.status === 'ACTIVE' ? null : badge('neutral', PARTICIPANT_STATUS_LABELS[p.status]),
             badge(p.connected ? 'positive' : 'neutral', p.connected ? 'Collegato' : 'Non collegato'),
             p.seat ? badge('neutral', `Posto ${p.seat}`) : null,
           ),
-          h(
-            'div',
-            { class: 'stats-3' },
-            stat('Totale', chips(p.balances.total)),
-            stat('Disponibili', chips(p.balances.available)),
-            stat('Impegnate', chips(p.balances.locked), p.balances.locked ? 'brass' : null),
-          ),
-          pendingActions(v, p),
+          balance(p.balances),
           detail ? totals(detail.totals) : loadingLine('Caricamento…'),
           p.status === 'ACTIVE' && !isClosed(v) ? controls(v, p) : null,
-          detail?.devices.length
+          detail?.devices.length > 1
             ? h(
                 'div',
                 null,
@@ -695,7 +668,7 @@ export function createPlayerSheet({ confirm, onChips }) {
                     h(
                       'li',
                       { key: x.id },
-                      `${x.status === 'ACTIVE' ? 'Attivo' : 'In attesa'} · ${x.userAgent ?? 'sconosciuto'} · ultimo accesso ${dateTime(x.lastSeenAt)}`,
+                      `${x.status === 'ACTIVE' ? 'Attivo' : 'In attesa'} · ${deviceName(x.userAgent)} · ultimo accesso ${dateTime(x.lastSeenAt)}`,
                     ),
                   ),
                 ),

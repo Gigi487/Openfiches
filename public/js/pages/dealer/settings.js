@@ -3,7 +3,7 @@ import { refreshAuth } from '../../auth.js';
 import { blackjackConfigForm, pokerConfigForm } from '../../components/config-form.js';
 import { rulesList } from '../../components/rules.js';
 import { h, refresh } from '../../dom.js';
-import { button, card, createActions, field, input, sheet, toggle } from '../../ui.js';
+import { button, createActions, field, input, sheet, toggle } from '../../ui.js';
 import { isClosed } from './players.js';
 
 /** Impostazioni della lobby: nome, accesso, regole. */
@@ -39,8 +39,9 @@ export function createSettings() {
   }
 
   const lobbyCard = () =>
-    card(
-      'pad stack',
+    h(
+      'div',
+      { class: 'stack' },
       field(
         { label: 'Nome della lobby', for: 'set-name' },
         input({ id: 'set-name', value: f.name, onInput: (s) => (f.name = s), maxlength: 40 }),
@@ -83,7 +84,7 @@ export function createSettings() {
       const onChange = (c) => (f.config = c);
       return sheet(
         {
-          title: 'Impostazioni della lobby',
+          title: 'Impostazioni',
           wide: true,
           onClose: close,
           footer: closed
@@ -116,7 +117,7 @@ export function createSettings() {
                   : h(
                       'p',
                       { class: 'muted' },
-                      'Le regole si modificano prima dell’avvio, oppure a tavolo sospeso tra una mano e l’altra.',
+                      'Per cambiare le regole sospendi il tavolo tra una mano e l’altra.',
                     ),
                 rulesList(v),
               ],

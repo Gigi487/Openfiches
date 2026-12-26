@@ -1,5 +1,6 @@
 // Schermata del giocatore: pensata per una mano sola, saldo sempre in vista, azioni in basso a portata di pollice.
-import { BJ_OUTCOME_LABELS, GAME_LABELS, SESSION_STATUS_LABELS } from '../../shared/index.js';
+import { BJ_OUTCOME_LABELS, POKER_ACTION_LABELS, TX_LABELS } from '../../shared/index.js';
+import { announce } from '../accessibility.js';
 import { api, send } from '../api.js';
 import { auth, managesLobby, refreshAuth } from '../auth.js';
 import { chipRack } from '../components/chip.js';
@@ -12,10 +13,10 @@ import { onlyOneTab } from '../one-tab.js';
 import { follow } from '../realtime.js';
 import { go } from '../router.js';
 import {
-  badge,
   button,
   card,
   connectionDot,
+  copyCode,
   createActions,
   createConfirm,
   empty,
@@ -25,7 +26,7 @@ import {
   showError,
   spinner,
   stat,
-  statusTone,
+  themeChoice,
   toast,
 } from '../ui.js';
 import { createBlackjackPlayer } from './player/blackjack.js';
@@ -33,13 +34,10 @@ import { createPokerPlayer } from './player/poker.js';
 
 const centered = (...children) => h('main', { class: 'centered muted' }, children);
 const message = (title, text, ...actions) =>
-  centered(card('pad-lg message', h('h1', null, title), h('p', { class: 'muted' }, text), actions));
+  centered(card('pad-lg message', h('h1', null, title), text ? h('p', { class: 'muted' }, text) : null, actions));
 
-function onNotice(n) {
-  toast(n.title, { message: n.message, tone: n.tone });
-  if (n.kind === 'YOUR_TURN') haptic([20, 60, 20]);
-  else if (n.tone === 'positive') haptic(15);
-}
+// Ciò che chi guarda il tavolo vede già cambiare: niente riquadro, solo la voce per chi usa un lettore di schermo
+const ON_TABLE = ['YOUR_TURN', 'BET_ACCEPTED', 'BETTING_OPEN', 'BETTING_CLOSED', 'TABLE_STEP', 'TABLE_PAUSED', 'TABLE_RESUMED'];
 
 export function PlayerApp() {
   const actions = createActions();
@@ -54,6 +52,13 @@ export function PlayerApp() {
   let leaving = false;
   let tab = 'table';
   let parked = false; // vero se il tavolo è stato aperto in un'altra scheda di questo browser
+
+  function onNotice(n) {
+    if (tab === 'table' && ON_TABLE.includes(n.kind)) announce(n.title);
+    else toast(n.title, { message: n.message, tone: n.tone });
+    if (n.kind === 'YOUR_TURN') haptic([20, 60, 20]);
+    else if (n.tone === 'positive') haptic(15);
+  }
 
   const single = onlyOneTab(() => {
     parked = true;
@@ -101,12 +106,8 @@ export function PlayerApp() {
       card(
         'pad-lg message',
         h('span', { class: 'spinner spinner-lg', 'aria-hidden': 'true' }),
-        h('h1', null, 'In attesa del dealer'),
-        h(
-          'p',
-          { class: 'muted' },
-          `${nickname}, il dealer${tableName ? ` di ${tableName}` : ''} deve approvare il tuo ingresso. Questa schermata si aggiorna da sola.`,
-        ),
+        h('h1', null, 'Il dealer deve approvare il tuo ingresso'),
+        h('p', { class: 'muted' }, [nickname, tableName].filter(Boolean).join(' · ')),
         button(
           {
             block: true,
@@ -128,58 +129,35 @@ export function PlayerApp() {
         ? h(
             'p',
             { class: 'warn' },
-            `Hai ${chips(locked)} fiches impegnate nella mano in corso: se lasci ora la mano viene abbandonata.`,
+            `Abbandoni la mano in corso, con ${chips(locked)} fiches impegnate.`,
           )
-        : 'Potrai rientrare in qualsiasi momento finché la lobby è aperta.',
+        : 'Il saldo resta registrato. Per rientrare serve il dealer.',
       onConfirm: leave,
     });
 
   // ── Schede ──
 
   function tableTab(v) {
-    const { balances: b, status, finishPosition } = v.me;
-    const note = (tone, text) => h('p', { class: `note note-${tone}` }, text); // letti ad alta voce dalle notifiche
+    const { status, finishPosition } = v.me;
+    const note = (tone, text) => h('p', { class: `note note-${tone}` }, text); // letti ad alta voce da onNotice
     return h(
       'div',
       { class: 'stack' },
-      card(
-        'felt pad-lg',
-        // Quando cambia viene riletto per intero, con l'etichetta: "Saldo totale 1.300"
-        h(
-          'div',
-          { 'aria-live': 'polite', 'aria-atomic': 'true' },
-          h('p', { class: 'muted' }, 'Saldo totale'),
-          h('p', { class: 'num amount' }, chips(b.total)),
-        ),
-        h(
-          'div',
-          { class: 'grid-2 mt balances' },
-          stat('Disponibili', chips(b.available)),
-          stat('Impegnate', chips(b.locked), b.locked > 0 ? 'brass' : null),
-        ),
-      ),
-      v.session.status === 'PAUSED'
-        ? note('warn', 'Tavolo sospeso dal dealer. Puntate e azioni riprenderanno alla ripresa del gioco.')
-        : null,
+      v.session.status === 'PAUSED' ? note('warn', 'Tavolo sospeso dal dealer') : null,
       v.session.status === 'WAITING' || v.session.status === 'DRAFT'
-        ? note('plain', 'In attesa che il dealer avvii il gioco.')
+        ? note('plain', 'In attesa che il dealer avvii la partita')
         : null,
       status === 'ELIMINATED'
         ? note(
             'loss',
-            `Sei stato eliminato dal torneo${finishPosition ? ` in ${finishPosition}ª posizione` : ''}.`,
+            `Eliminato dal torneo${finishPosition ? ` in ${finishPosition}ª posizione` : ''}`,
           )
         : null,
       games[v.session.gameType].view(v),
       card(
         'pad',
-        h('h3', { class: 'section' }, 'Le tue fiches disponibili'),
-        chipRack(v.me.chips, v.session.denominations),
-        h(
-          'p',
-          { class: 'tiny faint mt' },
-          'Composizione indicativa del saldo disponibile, dalle fiches di valore più alto.',
-        ),
+        h('h3', { class: 'section' }, 'Le tue fiches'),
+        h('div', { class: 'mt' }, chipRack(v.me.chips, v.session.denominations)),
       ),
     );
   }
@@ -191,41 +169,27 @@ export function PlayerApp() {
       'div',
       { class: 'stack' },
       block(
-        'Tavolo',
+        s.tableName,
         h(
           'dl',
           { class: 'divided' },
-          pair('Nome', s.tableName),
           pair('Dealer', s.dealerName),
-          pair('Codice', h('span', { class: 'strong code-inline' }, s.code)),
+          pair('Codice', copyCode(s.code)),
           pair('Il tuo posto', v.me.seat ?? '—'),
           pair('Giocatori', s.participants.filter((p) => p.status === 'ACTIVE').length),
         ),
       ),
+      block('Aspetto', h('div', { class: 'mt' }, themeChoice())),
       block('Regole', rulesList(s)),
       managesLobby(s.id)
-        ? block(
-            'Sei il dealer',
-            button(
-              { block: true, onclick: () => go(`/dealer/s/${s.id}`) },
-              icon('shield', 18),
-              'Torna all’area dealer',
-            ),
+        ? button(
+            { block: true, onclick: () => go(`/dealer/s/${s.id}`) },
+            icon('shield', 18),
+            'Torna all’area dealer',
           )
         : null,
-      block(
-        'Lascia il tavolo',
-        h(
-          'p',
-          { class: 'muted' },
-          'Il tuo saldo resta registrato. Per rientrare inserisci di nuovo il codice della lobby e lo stesso nome.',
-        ),
-        button(
-          { block: true, variant: 'danger', class: 'mt', onclick: () => askLeave(v.me.balances.locked) },
-          'Lascia il tavolo',
-        ),
-      ),
-      h('p', { class: 'tiny faint center' }, 'Fiches virtuali esclusivamente ludiche.'),
+      button({ block: true, variant: 'danger', onclick: () => askLeave(v.me.balances.locked) }, 'Lascia il tavolo'),
+      h('p', { class: 'tiny faint center' }, 'Fiches virtuali, senza valore in denaro'),
     );
   }
 
@@ -238,6 +202,7 @@ export function PlayerApp() {
 
   function seated(v) {
     const s = v.session;
+    const b = v.me.balances;
     const section = TABS.find(([id]) => id === tab);
     return h(
       'div',
@@ -245,31 +210,38 @@ export function PlayerApp() {
       offlineBanner(stream.conn),
       h(
         'header',
-        { class: 'player-bar glass' },
+        { class: 'player-bar' },
         h(
           'div',
-          { class: 'grow' },
-          h('h1', { class: 'table-name' }, `${s.tableName} · ${GAME_LABELS[s.gameType]}`),
-          h('p', { class: 'title' }, v.me.nickname),
-        ),
-        h(
-          'div',
-          { class: 'player-state' },
-          badge(statusTone(s.status), SESSION_STATUS_LABELS[s.status]),
+          { class: 'player-top' },
+          h(
+            'div',
+            null,
+            h('h1', null, v.me.nickname),
+            h('p', { class: 'small muted' }, s.tableName),
+          ),
           connectionDot(stream.conn),
         ),
-        managesLobby(s.id)
-          ? h(
-              'button',
-              {
-                type: 'button',
-                class: 'icon-btn',
-                'aria-label': 'Area dealer',
-                onclick: () => go(`/dealer/s/${s.id}`),
-              },
-              icon('shield'),
-            )
-          : null,
+        h(
+          'div',
+          { class: 'balance' },
+          // Quando cambia viene riletto per intero, con l'etichetta: "Saldo 1.300"
+          h(
+            'div',
+            { 'aria-live': 'polite', 'aria-atomic': 'true' },
+            h('p', { class: 'label' }, 'Saldo'),
+            h('p', { class: 'num amount' }, chips(b.total)),
+          ),
+          // Senza fiches in gioco le disponibili sono il saldo: ripeterlo non serve
+          b.locked
+            ? h(
+                'dl',
+                null,
+                h('div', null, h('dt', null, 'Disponibili'), h('dd', { class: 'num' }, chips(b.available))),
+                h('div', null, h('dt', null, 'Impegnate'), h('dd', { class: 'num accent' }, chips(b.locked))),
+              )
+            : null,
+        ),
       ),
       h(
         'main',
@@ -279,7 +251,7 @@ export function PlayerApp() {
       ),
       h(
         'nav',
-        { class: 'tab-bar glass', 'aria-label': 'Sezioni' },
+        { class: 'tab-bar', 'aria-label': 'Sezioni' },
         TABS.map(([id, label, name]) =>
           h(
             'button',
@@ -293,7 +265,7 @@ export function PlayerApp() {
                 refresh();
               },
             },
-            icon(name, 22),
+            icon(name, 24),
             label,
           ),
         ),
@@ -307,13 +279,13 @@ export function PlayerApp() {
     if (parked)
       return message(
         'Il tavolo è aperto in un’altra scheda',
-        'Per non giocare due volte con lo stesso posto, resta attiva una scheda sola.',
+        null,
         button({ variant: 'primary', size: 'lg', block: true, class: 'mt', onclick: useThisTab }, 'Usa questa scheda'),
       );
     if (!auth.device || revoked)
       return message(
         revoked ? 'Questo dispositivo è stato scollegato' : 'Non sei seduto a nessun tavolo',
-        revoked ?? 'Inserisci il codice della lobby e il tuo nome per entrare.',
+        revoked,
         button(
           { variant: 'primary', size: 'lg', block: true, class: 'mt', onclick: () => go('/') },
           'Vai alla home',
@@ -345,6 +317,9 @@ export function PlayerApp() {
   };
 }
 
+// Per chi gioca un "blocco" di fiches è la sua puntata: nel registro del dealer resta il nome contabile
+const MOVE_LABELS = { ...TX_LABELS, LOCK: 'Puntata' };
+
 /** Movimenti del giocatore, aggiornati a ogni nuova operazione e consultabili fino al primo. */
 function createHistory() {
   const watch = watcher();
@@ -370,19 +345,19 @@ function createHistory() {
       watch([v.session.version], () => load());
       if (!rows) return loadingLine('Caricamento…');
       if (!rows.length)
-        return empty('Nessun movimento', 'Qui compariranno assegnazioni, puntate, vincite e rettifiche.');
+        return empty('Nessun movimento');
       return card(
         'pad-x',
         h(
           'ul',
           { class: 'divided' },
-          rows.map((e) => ledgerRow(e)),
+          rows.map((e) => ledgerRow(e, { labels: MOVE_LABELS })),
         ),
         more
           ? h(
               'div',
               { class: 'pad-y' },
-              button({ block: true, onclick: () => load(rows.at(-1).seq) }, 'Mostra movimenti precedenti'),
+              button({ block: true, onclick: () => load(rows.at(-1).seq) }, 'Mostra i precedenti'),
             )
           : null,
       );
@@ -396,7 +371,7 @@ const OUTCOME_LABELS = {
   LOSS: 'Persa',
   PUSH: 'Pareggio',
   SPLIT: 'Piatto diviso',
-  FOLD: 'Abbandonata',
+  FOLD: POKER_ACTION_LABELS.FOLD,
   REFUND: 'Rimborsata',
 };
 
@@ -412,7 +387,7 @@ function createResults() {
     view(v) {
       watch([v.session.version], load);
       if (!rows) return loadingLine('Caricamento…');
-      if (!rows.length) return empty('Nessuna mano giocata', 'I risultati delle mani compariranno qui.');
+      if (!rows.length) return empty('Nessuna mano giocata');
       const net = rows.reduce((a, r) => a + r.net, 0);
       return h(
         'div',
@@ -478,13 +453,12 @@ function createClosedScreen() {
         { class: 'narrow closed stack' },
         h(
           'div',
-          { class: 'center' },
-          badge('neutral', 'Lobby chiusa'),
-          h('h1', { class: 'mt' }, v.session.tableName),
-          h('p', { class: 'muted' }, `Grazie per aver giocato, ${v.me.nickname}.`),
+          null,
+          h('p', { class: 'muted' }, 'Lobby chiusa'),
+          h('h1', null, v.session.tableName),
         ),
         card(
-          'felt pad-lg center',
+          'felt pad-lg',
           h('p', { class: 'muted' }, 'Saldo finale'),
           h('p', { class: 'num amount' }, chips(v.me.balances.total)),
           me ? h('p', { class: `num title mt ${toneOf(result)}` }, `Risultato ${signed(result)}`) : null,
@@ -516,12 +490,12 @@ function createClosedScreen() {
                     ),
                     h(
                       'span',
-                      { class: 'num' },
+                      { class: 'num nowrap' },
                       chips(r.final),
                       // Fuori dal torneo si è ordinati per risultato, non per saldo
                       r.position
                         ? null
-                        : [' ', h('span', { class: `small ${toneOf(r.result)}` }, signed(r.result))],
+                        : [' · ', h('span', { class: `small ${toneOf(r.result)}` }, signed(r.result))],
                       r.prize ? ` · ${chips(r.prize)} punti` : null,
                     ),
                   ),

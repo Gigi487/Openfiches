@@ -48,10 +48,12 @@ export async function copyText(text) {
     area.value = text;
     area.className = 'sr-only';
     // Dentro la finestra aperta: fuori sarebbe inerte e non selezionabile
-    (document.activeElement?.closest('dialog') ?? document.body).append(area);
+    const before = document.activeElement;
+    ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(area);
     area.select();
     const ok = document.execCommand('copy');
     area.remove();
+    before?.focus({ preventScroll: true }); // il fuoco torna sul pulsante premuto
     return ok;
   }
 }
@@ -62,3 +64,15 @@ export const cleanCode = (s) =>
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, 10);
+
+const SYSTEMS = [
+  [/iPhone/, 'iPhone'],
+  [/iPad/, 'iPad'],
+  [/Android/, 'Android'],
+  [/Windows/, 'computer Windows'],
+  [/Macintosh/, 'Mac o iPad'], // l'iPad si presenta come un Mac
+  [/Linux|CrOS/, 'computer'],
+];
+/** Nome leggibile del dispositivo, ricavato da ciò che il browser dichiara: aiuta a riconoscerlo, non è una prova */
+export const deviceName = (userAgent) =>
+  SYSTEMS.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1] ?? 'dispositivo sconosciuto';

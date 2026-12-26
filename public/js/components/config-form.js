@@ -32,8 +32,7 @@ function binder(c, onChange) {
           ...limits,
         }),
       ),
-    flag: (label, key, description) =>
-      toggle({ id: idOf(label), label, description, checked: c[key], onChange: (v) => set(key, v) }),
+    flag: (label, key) => toggle({ id: idOf(label), label, checked: c[key], onChange: (v) => set(key, v) }),
     choice: (label, key, options) =>
       field({ label }, segmented({ label, value: c[key], onChange: (v) => set(key, v), options })),
   };
@@ -174,14 +173,10 @@ export function pokerConfigForm(c, onChange, { lockedMode } = {}) {
         num('Tempo per agire (s)', 'moveTimeSeconds', {
           min: 10,
           max: 600,
-          hint: 'Allo scadere: check se possibile, altrimenti fold',
+          hint: 'Poi check, o fold',
         }),
       ),
-      flag(
-        'Rotazione del bottone',
-        'rotateButton',
-        'Il bottone del dealer passa al giocatore successivo a ogni mano',
-      ),
+      flag('Rotazione del bottone', 'rotateButton'),
     ),
     group(
       tournament ? 'Bui iniziali e limiti' : 'Bui e limiti',
@@ -196,7 +191,7 @@ export function pokerConfigForm(c, onChange, { lockedMode } = {}) {
           : [
               num('Buy-in minimo', 'buyInMin'),
               num('Buy-in massimo', 'buyInMax', { hint: '0 = nessun tetto' }),
-              num('Importo predefinito', 'startingStack', { min: 1, hint: 'Proposto all’assegnazione' }),
+              num('Buy-in proposto', 'startingStack', { min: 1 }),
             ],
       ),
     ),
@@ -224,7 +219,7 @@ export function pokerConfigForm(c, onChange, { lockedMode } = {}) {
             {
               label: 'Ripartizione premi (%)',
               for: 'f-premi',
-              hint: 'Separate da virgola, devono sommare a 100. Es. 50, 30, 20',
+              hint: 'Es. 50, 30, 20',
             },
             h('input', {
               id: 'f-premi',
@@ -258,7 +253,7 @@ export function blackjackConfigForm(c, onChange) {
         num('Mani per giocatore', 'maxSpotsPerPlayer', { min: 1, max: 3 }),
         num('Puntata minima', 'minBet', { min: 1 }),
         num('Puntata massima', 'maxBet', { min: 1 }),
-        num('Importo predefinito', 'startingStack', { hint: 'Proposto all’assegnazione' }),
+        num('Fiches proposte', 'startingStack'),
       ),
     ),
     group(
@@ -276,7 +271,7 @@ export function blackjackConfigForm(c, onChange) {
         ['PEEK', 'Peek'],
         ['NO_HOLE_CARD', 'Senza carta coperta'],
       ]),
-      flag('Assicurazione', 'insurance', 'A ogni mano il dealer decide se offrirla. Paga 2:1'),
+      flag('Assicurazione', 'insurance'),
       choice('Resa', 'surrender', [
         ['NONE', 'No'],
         ['LATE', 'Tardiva'],
@@ -302,11 +297,7 @@ export function blackjackConfigForm(c, onChange) {
             grid(num('Mani massime dopo split', 'maxSplitHands', { min: 2, max: 4 })),
             flag('Nuovo split (resplit)', 'resplit'),
             flag('Nuovo split degli assi', 'resplitAces'),
-            flag(
-              'Carta sugli assi divisi',
-              'hitSplitAces',
-              'Se disattivato, gli assi divisi ricevono una sola carta',
-            ),
+            flag('Più carte sugli assi divisi', 'hitSplitAces'),
           ]
         : null,
     ),

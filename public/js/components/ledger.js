@@ -12,14 +12,10 @@ function entryAmount(e) {
   return [chips(e.amount), 'muted'];
 }
 
-export function ledgerRow(e, { showPlayer, onReverse } = {}) {
+/** Che cosa, quando e quanto. Chi ha registrato l'operazione e il suo numero restano nel file CSV.
+ *  \u00a0 = spazio che non va a capo: il puntino resta in fondo alla riga, mai all'inizio della successiva. */
+export function ledgerRow(e, { showPlayer, onReverse, labels = TX_LABELS } = {}) {
   const [amount, tone] = entryAmount(e);
-  const details = [
-    dateTime(e.createdAt),
-    e.actorName,
-    e.roundNumber && `mano #${e.roundNumber}`,
-    `#${e.seq}`,
-  ];
   return h(
     'li',
     { key: e.id, class: 'ledger-row' },
@@ -28,14 +24,13 @@ export function ledgerRow(e, { showPlayer, onReverse } = {}) {
       { class: 'grow' },
       h(
         'p',
-        { class: 'row wrap' },
-        h('span', { class: 'medium' }, TX_LABELS[e.type]),
-        showPlayer && e.nickname ? h('span', { class: 'muted' }, `· ${e.nickname}`) : null,
-        e.status === 'REVERSED' ? badge('warning', 'Stornata') : null,
+        null,
+        h('span', { class: 'medium' }, labels[e.type]),
+        showPlayer && e.nickname ? h('span', { class: 'muted' }, `\u00a0· ${e.nickname}`) : null,
+        e.status === 'REVERSED' ? [' ', badge('warning', 'Stornata')] : null,
       ),
-      h('p', { class: 'small muted' }, e.description),
-      e.reason ? h('p', { class: 'small faint' }, `Motivo: ${e.reason}`) : null,
-      h('p', { class: 'tiny faint' }, details.filter(Boolean).join(' · ')),
+      h('p', { class: 'small muted' }, `${e.description}\u00a0· `, h('span', { class: 'nowrap' }, dateTime(e.createdAt))),
+      e.reason ? h('p', { class: 'small faint' }, e.reason) : null,
     ),
     h(
       'div',
